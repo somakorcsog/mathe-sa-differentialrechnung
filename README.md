@@ -34,8 +34,9 @@ Neue Hilfen kommen nur dazu, wenn sie wirklich weiterhelfen, und dann ruhig:
 Findet der Bot keine Antwort, kann er die Frage anonym weiterleiten, damit neue Antworten dazukommen (mit Zustimmung der Klasse).
 - gesendet werden nur: der Text der Frage, Datum und Uhrzeit, die Seite und der Bezug (z. B. "Aufgabe 1.14 a)"); kein Name, kein Konto
 - im Bot steht dazu ein kurzer grauer Hinweis
-- Versand über ein [Formspree](https://formspree.io)-Formular; in `app.js` steht nur dessen Adresse (`FEEDBACK_URL`), keine E-Mail-Adresse und kein Schlüssel
-- ist `FEEDBACK_URL` leer, wird nichts gesendet und kein Hinweis angezeigt
+- Versand als Push-Nachricht über [ntfy.sh](https://ntfy.sh) in den Kanal `NTFY_TOPIC` (in `app.js`); keine E-Mail-Adresse und kein Schlüssel im Code
+- Nachrichten liegen bei ntfy.sh 12 Stunden und sind für alle lesbar, die den Kanalnamen kennen
+- ausschalten: `NTFY_TOPIC` leer setzen, dann wird nichts gesendet und kein Hinweis angezeigt
 
 ## Lokal starten
 Reine statische Seite, kein Build nötig:

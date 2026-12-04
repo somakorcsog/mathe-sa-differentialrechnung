@@ -1405,14 +1405,17 @@ function extraAnswer(q0){const q=String(q0).trim(),low=q.toLowerCase().replace(/
   const h=fn(q,low);if(h){if(k&&BASE[bKey(k)||k])MEM.k=bKey(k)||k;return h}}
  return null}
 
-// Unbeantwortete Fragen anonym sammeln (Formspree leitet sie per Mail weiter).
-// Leer lassen = nichts wird gesendet. Eintragen: 'https://formspree.io/f/DEINE-ID'
-const FEEDBACK_URL='';
+// Unbeantwortete Fragen anonym sammeln: Sie erscheinen als Push-Nachricht im
+// ntfy-Kanal NTFY_TOPIC (App „ntfy“ oder https://ntfy.sh/<Kanal> abonnieren).
+// Ausschalten (z. B. nach der SA): NTFY_TOPIC='' setzen.
+const NTFY_TOPIC='mathesa-bot-a54be646f806';
+const FEEDBACK_URL=NTFY_TOPIC?'https://ntfy.sh/'+NTFY_TOPIC:'';
 const BOT_NOTE='Fragen, die ich nicht beantworten kann, werden anonym gesammelt, damit ich dazulerne und bald ausgebessert werde.';
 const sentQ=new Set();
 function reportQ(q){try{if(!FEEDBACK_URL||sentQ.size>=15)return;const t=String(q).trim().slice(0,500);if(t.length<2||sentQ.has(t))return;sentQ.add(t);
  const zeit=new Date().toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
- fetch(FEEDBACK_URL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({frage:t,datum_zeit:zeit,seite:location.hash||'#start',bezug:(ctx&&ctx.label)||'',_subject:'Mathe-Bot: unbeantwortete Frage'}),keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})}catch(e){}}
+ const body=`Frage: ${t}\nDatum/Zeit: ${zeit}\nSeite: ${location.hash||'#start'}\nBezug: ${(ctx&&ctx.label)||'-'}`;
+ fetch(FEEDBACK_URL+'?title='+encodeURIComponent('Mathe-Bot: unbeantwortete Frage')+'&tags=question',{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})}catch(e){}}
 function botAnswer(q0){const lv=lvAnswer(q0);if(lv)return lv;
  if(!(EX.run||EX.self||(ST.on&&location.hash==='#aufgaben'))){let xa=null;try{xa=extraAnswer(q0)}catch(e){console.warn(e)}if(xa){MEM.lastH=xa;return xa}let cv=null;try{cv=convAnswer(q0)}catch(e){console.warn(e)}if(cv){if(!/hier nochmal/.test(cv))MEM.lastH=cv;return cv}}
  let h=botAnswer1(q0);if(/nicht ganz verstanden/.test(h)){const f=fuzzyKB(q0);if(f)h=f;if(FEEDBACK_URL){reportQ(q0);h+='<p class="botNote"><small>📝 Ich hab mir deine Frage anonym notiert, damit ich das bald lerne.</small></p>'}}
