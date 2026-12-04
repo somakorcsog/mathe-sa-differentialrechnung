@@ -6,17 +6,25 @@ Interaktive Lernseite für die Mathe-Schularbeit (Differentialrechnung, 4. Jahrg
 
 ## Was drin ist
 - **Bei Null anfangen:** jedes Thema ohne Vorwissen erklärt, mit kleinen Zahlen und leichten Einstiegsaufgaben
-- **Buchaufgaben** mit Lösungsweg Schritt für Schritt, Ergebnis-Check und „Sanftem Einstieg“
+- **Buchaufgaben** mit Lösungsweg Schritt für Schritt (kurz dabei: warum man den Schritt macht), Ergebnis-Check, „Sanftem Einstieg“ und eingeklappt „So kontrollierst du es im echten GeoGebra“
 - **Probe-SA** Gruppe A und B: mit 50-Minuten-Timer oder als **Selbsttest ohne Zeit**, danach Auswertung pro Aufgabe mit Lösungsweg, „Wo ist mein Fehler?“ und den Themen zum Nachüben
 - **Selbsttest bei den Buchaufgaben:** Lösungswege und Bot sind ausgeblendet, am Ende gibt es eine Auswertung
 - **Theorie**, **Lernkarten**, **Zufallstraining**, **Taschenrechner**, **Formelsammlung**
-- **Plotter im GeoGebra-Stil:** Eingabezeile mit echten GeoGebra-Befehlen (Extremum, Nullstelle, Wendepunkt, Tangente, Schnittpunkt, Ableitung, Integral, Löse, Max/Min …), Befehlsvorschlägen und Spickzettel; der Mathe-Bot übersetzt SA-Fragen in den passenden Befehl und trägt ihn auf Wunsch direkt ein
+- **Plotter im GeoGebra-Stil:** Eingabezeile mit echten GeoGebra-Befehlen (Extremum, Nullstelle, Wendepunkt, Tangente, Schnittpunkt, Ableitung, Integral, Löse, Max/Min …), Befehlsvorschlägen und Spickzettel; f′(x), f″(x), x₀ der Tangente und a, b der Sekante lassen sich selbst eintippen, eine eigene Ableitung wird sofort geprüft; der Mathe-Bot übersetzt SA-Fragen in den passenden Befehl und trägt ihn auf Wunsch direkt ein
 - **Mathe-Bot:** läuft komplett im Browser, ohne KI-Dienst, ohne Login und ohne API-Key
+  - versteht Rückfragen („und warum?“, „noch einfacher“, „wie in GeoGebra?“), formuliert Antwortsätze mit Einheiten, rechnet Weg-Zeit-Aufgaben und einfache Rechnungen
   - Übungsaufgaben in drei Stufen (🟢 leicht, 🟡 mittel, 🔴 schwer) zum direkten Ausfüllen und Prüfen
   - typische Fehler und Fallen (Vorzeichen, Runden, Einheiten, DEG/RAD, GeoGebra-Eingabe), passend zur Frage
   - persönlicher Lernplan („Was lerne ich heute?“) aus dem eigenen Fortschritt
   - erklärt GeoGebra-Ergebnisse („Was bedeutet das?“) und vergleicht eigene Ergebnisse mit der Lösung
 - **Fortschritt** (Markierungen, Eingaben, Probe-SA, Lernkarten, Chat) bleibt nach einem Reload erhalten, mit „Alles zurücksetzen“ auf der Startseite
+
+## Gestaltungsregel: übersichtlich bleiben
+Neue Hilfen kommen nur dazu, wenn sie wirklich weiterhelfen, und dann ruhig:
+- **keine neuen Knöpfe**, wenn es auch ohne geht; lieber in bestehende Bereiche einbauen
+- Zusatzinfos **eingeklappt** (aufklappbar) oder als **kurze graue Zeile**, nicht als neuer Block
+- pro Stelle **eine** klare Hilfe statt vieler gleichzeitig; Erklärungen kurz: was, warum, wie deuten
+- lieber eine Sache gut als vieles halb; vor jedem Update am Handy prüfen, ob es noch ruhig wirkt
 
 ## Lokal starten
 Reine statische Seite, kein Build nötig:

@@ -5,3 +5,4 @@ _verify.js
 .DS_Store
 Thumbs.db
 node_modules/
+_botq.json
