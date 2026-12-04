@@ -320,19 +320,286 @@ function check(){let ok=true;const hints=[];if(cur.inputs)$$('#tcard .chk input'
  if(cur.signs)$$('[data-ts]').forEach((b,k)=>{const r=b.textContent===cur.signs[k];b.classList.toggle('right',r);b.classList.toggle('wrong',!r);ok=ok&&r});
  const fb=$('#tfb');fb.className='fb '+(ok?'ok':'bad');fb.textContent=ok?'Richtig! Weiter mit „Neue Aufgabe“.':'Noch nicht ganz. Versuch es nochmal oder schau dir den Lösungsweg an.'+(hints.length?' Hinweis: '+hints.join(' · ')+'.':'');if(!cur.answered){cur.answered=1;tally(ok)}else if(ok&&!cur.okLater){cur.okLater=1}}
 function tally(ok){score.n++;if(ok){score.r++;score.streak++}else score.streak=0;store.set('score',score);updScore()}
+/* ---------- GeoGebra-Eingabezeile: echte GeoGebra-Befehle (deutsch + englisch) ---------- */
+/* Wird vor app.js geladen. Nutzt zur Laufzeit: math, P, store, roots, dnum, normExpr, esc, $, closeBot, ctx, grabFn, topicOf, bKey, bTopic, strip, LASTF */
+const GG_CMDS=[
+ ['Ableitung',['<Funktion>','<Funktion>, <Anzahl>']],
+ ['Extremum',['<Polynom>','<Funktion>, <Start x-Wert>, <End x-Wert>']],
+ ['Gerade',['<Punkt>, <Punkt>']],
+ ['Integral',['<Funktion>, <Start x-Wert>, <End x-Wert>','<Funktion>']],
+ ['Löse',['<Gleichung in x>','<Ungleichung in x>']],
+ ['Max',['<Funktion>, <Start x-Wert>, <End x-Wert>']],
+ ['Min',['<Funktion>, <Start x-Wert>, <End x-Wert>']],
+ ['NLöse',['<Gleichung in x>']],
+ ['Nullstelle',['<Polynom>','<Funktion>, <Start x-Wert>, <End x-Wert>']],
+ ['Nullstellen',['<Funktion>, <Start x-Wert>, <End x-Wert>']],
+ ['Schnittpunkt',['<Objekt>, <Objekt>','<Funktion>, <Funktion>, <Start x-Wert>, <End x-Wert>']],
+ ['Steigung',['<Gerade>']],
+ ['Tangente',['<x-Wert>, <Funktion>','<Punkt>, <Funktion>']],
+ ['Wendepunkt',['<Polynom>','<Funktion>, <Start x-Wert>, <End x-Wert>']]
+];
+const GG_ALIAS={root:'Nullstelle',roots:'Nullstellen',extrema:'Extremum',inflectionpoint:'Wendepunkt',intersect:'Schnittpunkt',derivative:'Ableitung',tangent:'Tangente',solve:'Löse',nsolve:'NLöse',maximum:'Max',minimum:'Min',line:'Gerade',slope:'Steigung',wendestelle:'Wendepunkt',extremstelle:'Extremum'};
+const ggKey=s=>String(s).toLowerCase().replace(/oe/g,'o').replace(/ö/g,'o').replace(/ä/g,'a').replace(/ü/g,'u');
+const GG_MAP={};GG_CMDS.forEach(([n])=>{GG_MAP[ggKey(n)]=n});Object.entries(GG_ALIAS).forEach(([a,n])=>{GG_MAP[ggKey(a)]=n});
+const GG_FN='fghpqrsuvw'.split(''),GG_PT='DEFGIJKLMOPQRSUVZ'.split(''),GG_NUM='abcd'.split(''),GG_LIST=['l1','l2','l3','l4','l5','l6','l7','l8'];
+const GG_COL=['#c62828','#2e7d32','#6a1b9a','#ef6c00','#00838f','#ad1457','#5d4037','#283593'];
+const GG_SUP={'0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+function ggErr(m){const e=new Error(m);e.gg=true;return e}
+const gN=v=>{if(!isFinite(v))return 'undefiniert';let r=Math.round(v*100)/100;if(Math.abs(r)<1e-12)r=0;return String(r).replace('-','−')};
+const gC=v=>String(+(+v).toPrecision(12));
+const ggDN=n=>String(n).replace(/__(\d)/g,(m,k)=>"'".repeat(+k));
+const ggSnap=x=>Math.abs(x-Math.round(x))<1e-8?Math.round(x):x;
+function gTxt(n){let s;try{s=n.toString({implicit:'hide',parenthesis:'auto'})}catch(e){s=String(n)}
+ return s.replace(/(\w)__(\d)/g,(m,a,k)=>a+"'".repeat(+k)).replace(/\d+\.\d{5,}/g,v=>String(+(+v).toPrecision(5))).replace(/ \^ /g,'^').replace(/\^(\d+)/g,(m,d)=>[...d].map(c=>GG_SUP[c]).join(''))
+  .replace(/(\d) \* ([a-z(])/g,'$1$2').replace(/(\d) ([a-z(])/g,'$1$2').replace(/ \* /g,' · ').replace(/\+ -/g,'- ').replace(/- -/g,'+ ').replace(/-/g,'−')}
+function gPoly(c){const t=[];for(let i=c.length-1;i>=0;i--){let v=+c[i];if(!isFinite(v)||Math.abs(v)<1e-12)continue;v=+v.toPrecision(5);const neg=v<0,av=Math.abs(v);const num=(av===1&&i>0)?'':String(av);const xs=i===0?'':i===1?'x':'x'+[...String(i)].map(d=>GG_SUP[d]).join('');t.push([neg,num+xs])}
+ if(!t.length)return '0';return t.map(([neg,s],k)=>k?(neg?' − ':' + ')+s:(neg?'−':'')+s).join('')}
+const gLin=(k,d)=>{const kk=Math.round(k*100)/100,dd=Math.round(d*100)/100;let s=kk===0?'':(kk===1?'':kk===-1?'−':gN(kk))+'x';if(dd!==0||!s)s+=s?(dd<0?' − ':' + ')+gN(Math.abs(dd)):gN(dd);return s};
+const ggPrep=s=>String(s).replace(/[−–—]/g,'-').replace(/·|×/g,'*').replace(/÷/g,'/').replace(/π/g,'pi').replace(/²/g,'^2').replace(/³/g,'^3').replace(/⁴/g,'^4').replace(/√/g,'sqrt').replace(/≥/g,'>=').replace(/≤/g,'<=')
+ .replace(/″/g,"''").replace(/[′´`’]/g,"'").replace(/([A-Za-z]\w*)''\s*\(/g,'$1__2(').replace(/([A-Za-z]\w*)'\s*\(/g,'$1__1(').replace(/([A-Za-z]\w*)''(?![\w'])/g,'$1__2').replace(/([A-Za-z]\w*)'(?![\w'])/g,'$1__1').replace(/\bln\s*\(/g,'log(').trim();
+function ggSplit(s){const out=[];let d=0,cur='';for(const ch of s){if('([{'.includes(ch))d++;else if(')]}'.includes(ch))d--;if(ch===','&&d===0){out.push(cur.trim());cur=''}else cur+=ch}out.push(cur.trim());return out.length===1&&!out[0]?[]:out}
+function ggOuter(p){if(p[0]!=='('||p[p.length-1]!==')')return false;let d=0;for(let i=0;i<p.length;i++){if(p[i]==='(')d++;else if(p[i]===')'){d--;if(d===0&&i<p.length-1)return false}}return true}
+function ggLev(a,b){const m=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){let p=m[0];m[0]=i;for(let j=1;j<=b.length;j++){const t=m[j];m[j]=Math.min(m[j]+1,m[j-1]+1,p+(a[i-1]===b[j-1]?0:1));p=t}}return m[b.length]}
+function ggSuggest(w){let best=null,bd=9;const k=ggKey(w);Object.entries(GG_MAP).forEach(([a,n])=>{const d=ggLev(k,a);if(d<bd){bd=d;best=n}});return best&&bd<=3?` Meintest du ${best}( ${GG_CMDS.find(c=>c[0]===best)[1][0]} )?`:' Tipp: Tippe die ersten Buchstaben, dann schlägt dir die Eingabe passende Befehle vor.'}
+const ggSyn=c=>{const s=GG_CMDS.find(x=>x[0]===c);return s?'So geht es: '+s[1].map(x=>`${c}( ${x} )`).join(' oder '):''};
+/* --- Umgebung --- */
+function ggNewEnv(view){return{fns:{},pts:{},nums:{},lines:{},vl:{},objs:[],used:new Set(['x','y','e','i','pi']),view:view||[-10,10],forced:[],want:null,note:'',hint:'',cur:{ei:0}}}
+function ggFnNode(env,nm){const m=String(nm).match(/^(.+?)__(\d)$/);if(m){const b=env.fns[m[1]];if(!b)return null;let d=b.node;for(let i=0;i<+m[2];i++)d=math.derivative(d,'x');return d}return env.fns[nm]?env.fns[nm].node:null}
+function ggInline(env,node){return node.transform(n=>{
+ if(n.isFunctionNode&&n.fn&&n.fn.isSymbolNode){const nm=n.fn.name;
+  if((nm==='x'||nm==='y')&&n.args.length===1&&n.args[0].isSymbolNode&&env.pts[n.args[0].name]){const p=env.pts[n.args[0].name];return new math.ConstantNode(nm==='x'?p.x:p.y)}
+  const d=ggFnNode(env,nm);if(d){if(n.args.length!==1)throw ggErr(`${ggDN(nm)} braucht genau einen Wert in der Klammer.`);const a=ggInline(env,n.args[0]);return d.transform(m=>m.isSymbolNode&&m.name==='x'?a.cloneDeep():m)}
+  if(typeof math[nm]!=='function')throw ggErr(`„${ggDN(nm)}“ ist nicht definiert.${/^[a-z]\w*$/.test(nm)?` Lege zuerst ${ggDN(nm)}(x)=… an.`:''}`);
+  return new math.FunctionNode(n.fn,n.args.map(a=>ggInline(env,a)))}
+ if(n.isSymbolNode){if(env.nums[n.name]!=null)return new math.ConstantNode(env.nums[n.name]);if(!['x','e','pi','i'].includes(n.name))throw ggErr(`„${ggDN(n.name)}“ ist nicht definiert.`)}
+ return n})}
+function ggParse(env,s){let node;try{node=math.parse(s)}catch(e){throw ggErr('Diese Eingabe kann GeoGebra so nicht lesen. Prüfe Klammern und Rechenzeichen (Hochzahl mit ^, Dezimalpunkt statt Komma).')}return ggInline(env,node)}
+const ggHasX=n=>n.filter(m=>m.isSymbolNode&&m.name==='x').length>0;
+function ggMk(node){const wrap=c=>x=>{try{const v=c.evaluate({x});return typeof v==='number'?v:NaN}catch(e){return NaN}};const f=wrap(node.compile());let d1,d2,poly=false,coef=null;
+ try{const n1=math.derivative(node,'x');d1=wrap(n1.compile());d2=wrap(math.derivative(n1,'x').compile())}catch(e){d1=x=>dnum(f,x);d2=x=>dnum(d1,x)}
+ try{const r=math.rationalize(node,{},true);if(r.coefficients&&r.coefficients.length&&(!r.denominator||!ggHasX(r.denominator))){poly=true;coef=r.coefficients.map(c=>typeof c==='number'?c:+c)}}catch(e){}
+ return{node,f,d1,d2,poly,coef}}
+function ggNum(env,s){const node=ggParse(env,ggPrep(s));if(ggHasX(node))throw ggErr(`„${s}“ ist keine Zahl.`);let v;try{v=node.evaluate({})}catch(e){throw ggErr(`„${s}“ kann ich nicht ausrechnen.`)}if(typeof v!=='number')throw ggErr(`„${s}“ ist keine Zahl.`);return v}
+function ggFnArg(env,a){const pa=ggPrep(a);if(/^[A-Za-z]\w*$/.test(pa)){const nd=ggFnNode(env,pa);if(nd)return ggMk(nd);if(env.pts[pa]||env.nums[pa]!=null)throw ggErr(`${pa} ist keine Funktion.`);if(!['x'].includes(pa))throw ggErr(`„${ggDN(pa)}“ ist nicht definiert. Lege zuerst ${ggDN(pa)}(x)=… an.`)}
+ const nd=ggParse(env,ggDec(env,pa));if(!ggHasX(nd))throw ggErr(`„${a}“ ist keine Funktion.`);return ggMk(nd)}
+function ggPtArg(env,a){a=a.trim();if(env.pts[a])return env.pts[a];if(ggOuter(a)){const inner=a.slice(1,-1);let p=ggSplit(inner);if(p.length!==2)p=inner.split('|');if(p.length===2)return{x:ggNum(env,p[0]),y:ggNum(env,p[1])}}throw ggErr(`„${a}“ ist kein Punkt.`)}
+function ggDec(env,s){if(/\d,\d/.test(s)){env.hint='GeoGebra schreibt Dezimalzahlen mit Punkt (0.5 statt 0,5)';return s.replace(/(\d),(\d)/g,'$1.$2')}return s}
+function ggName(env,pool){const w=env.want;env.want=null;if(w){env.used.add(w);return w}const f=env.forced.shift();if(f&&!env.used.has(f)&&pool.some(p=>f===p||f.startsWith(p+'_')||(pool===GG_FN&&/__\d$/.test(f)))){env.used.add(f);return f}
+ for(const n of pool)if(!env.used.has(n)){env.used.add(n);return n}let i=1;while(env.used.has(pool[0]+'_'+i))i++;const n=pool[0]+'_'+i;env.used.add(n);return n}
+function ggAdd(env,o,pool){const n=ggName(env,pool);o.n=n;o.ei=env.cur.ei;const old=env.objs.findIndex(x=>x.n===n);if(old>=0)env.objs.splice(old,1);env.objs.push(o);
+ if(o.F)env.fns[n]={node:o.F.node};if(o.t==='line')env.lines[n]=o;if(o.t==='pt')env.pts[n]=o;if(o.t==='num')env.nums[n]=o.v;if(o.t==='vline')env.vl[n]=o;return o}
+function ggSimpson(f,a,b){const n=2000,h=(b-a)/n;let s=f(a)+f(b);for(let i=1;i<n;i++)s+=f(a+i*h)*(i%2?4:2);return s*h/3}
+function ggSC(g,x){const h=1e-4*Math.max(1,Math.abs(x));return g(x-h)*g(x+h)<0}
+function ggZeros(g,dg,a,b){const n=Math.min(80000,Math.max(4000,Math.round((b-a)*100)));let r=roots(g,a,b,n);const t=roots(dg,a,b,n).filter(x=>Math.abs(g(x))<1e-6);r=r.concat(t).sort((p,q)=>p-q).filter((x,i,arr)=>!i||Math.abs(x-arr[i-1])>1e-6);return r.map(ggSnap)}
+function ggOpt(F,a,b,sg){const n=4000;let bx=a,bv=-Infinity;for(let i=0;i<=n;i++){const x=a+(b-a)*i/n,v=sg*F.f(x);if(v>bv){bv=v;bx=x}}let lo=Math.max(a,bx-(b-a)/n),hi=Math.min(b,bx+(b-a)/n);for(let k=0;k<90;k++){const m1=lo+(hi-lo)/3,m2=hi-(hi-lo)/3;if(sg*F.f(m1)<sg*F.f(m2))lo=m1;else hi=m2}let x=(lo+hi)/2;if(Math.abs(x-a)<1e-6)x=a;if(Math.abs(x-b)<1e-6)x=b;x=ggSnap(x);return{x,y:F.f(x)}}
+const ggRange=(env,F)=>F.poly?[-300,300]:env.view;
+/* --- Befehle --- */
+function ggCmd(env,cmd,a){
+ const need=(...ns)=>{if(!ns.includes(a.length))throw ggErr(`${cmd}: falsche Anzahl an Angaben in der Klammer. ${ggSyn(cmd)}${a.some(x=>/^\d+$/.test(x))?' (Dezimalzahlen mit Punkt schreiben, das Komma trennt die Angaben.)':''}`)};
+ const rng=(F,i)=>a.length>i?[ggNum(env,a[i]),ggNum(env,a[i+1])]:ggRange(env,F);
+ const pts=(xs,yf,cap)=>{if(!xs.length){env.note=`${cmd}: nichts gefunden.`;return null}let last;xs.forEach(x=>{last=ggAdd(env,{t:'pt',x,y:yf(x),cap:typeof cap==='function'?cap(x):cap},GG_PT)});return last};
+ switch(cmd){
+ case 'Nullstelle':case 'Nullstellen':{need(1,3);const F=ggFnArg(env,a[0]),[l,r]=rng(F,1);return pts(ggZeros(F.f,F.d1,l,r),()=>0,'Nullstelle')}
+ case 'Extremum':{need(1,3);const F=ggFnArg(env,a[0]),[l,r]=rng(F,1);const xs=roots(F.d1,l,r,Math.min(80000,Math.max(4000,Math.round((r-l)*100)))).filter(x=>ggSC(F.d1,x)).map(ggSnap);return pts(xs,F.f,x=>F.d2(x)<0?'Hochpunkt':F.d2(x)>0?'Tiefpunkt':'Extremstelle')}
+ case 'Wendepunkt':{need(1,3);const F=ggFnArg(env,a[0]),[l,r]=rng(F,1);const xs=roots(F.d2,l,r,Math.min(80000,Math.max(4000,Math.round((r-l)*100)))).filter(x=>ggSC(F.d2,x)).map(ggSnap);return pts(xs,F.f,'Wendepunkt')}
+ case 'Schnittpunkt':{need(2,4);const v=a.map(x=>env.vl[ggPrep(x)]);if(v[0]||v[1]){const F=ggFnArg(env,v[0]?a[1]:a[0]),xv=(v[0]||v[1]).v;return pts([xv],F.f,'Schnittpunkt')}
+  const F=ggFnArg(env,a[0]),G=ggFnArg(env,a[1]);const l=a.length>2?ggNum(env,a[2]):F.poly&&G.poly?-300:env.view[0],r=a.length>2?ggNum(env,a[3]):F.poly&&G.poly?300:env.view[1];
+  return pts(ggZeros(x=>F.f(x)-G.f(x),x=>F.d1(x)-G.d1(x),l,r),F.f,'Schnittpunkt')}
+ case 'Ableitung':{need(1,2);const k=a.length>1?Math.round(ggNum(env,a[1])):1;if(k<1||k>5)throw ggErr('Ableitung: Die Anzahl muss zwischen 1 und 5 liegen.');const pa=ggPrep(a[0]);let nd;
+  if(/^[A-Za-z]\w*$/.test(pa)&&env.fns[pa]){nd=ggFnNode(env,pa+'__'+k);if(!env.want&&!env.fns[pa+'__'+k])env.want=pa+'__'+k}else nd=(()=>{let d=ggFnArg(env,a[0]).node;for(let i=0;i<k;i++)d=math.derivative(d,'x');return d})();
+  try{nd=math.simplify(nd)}catch(e){}return ggAdd(env,{t:'fn',F:ggMk(nd),src:nd,dv:1,cap:k===1?'Ableitungsfunktion':`${k}. Ableitung`},GG_FN)}
+ case 'Tangente':{need(2);let x0,F;try{F=ggFnArg(env,a[1]);try{x0=ggPtArg(env,a[0]).x}catch(e){x0=ggNum(env,a[0])}}catch(e){try{F=ggFnArg(env,a[0]);x0=ggNum(env,a[1]);env.hint='GeoGebra-Reihenfolge: Tangente(Stelle, Funktion)'}catch(e2){throw e}}
+  const k=F.d1(x0),y0=F.f(x0),d=y0-k*x0;if(!isFinite(k)||!isFinite(y0))throw ggErr('Tangente: An dieser Stelle ist die Funktion nicht definiert.');
+  return ggAdd(env,{t:'line',k,d,F:ggMk(math.parse(`${gC(k)}*x+(${gC(d)})`)),cap:`Tangente bei x = ${gN(x0)}, Steigung k = ${gN(k)}`},GG_FN)}
+ case 'Gerade':{need(2);const A=ggPtArg(env,a[0]),B=ggPtArg(env,a[1]);if(Math.abs(A.x-B.x)<1e-12)return ggAdd(env,{t:'vline',v:A.x},GG_FN);const k=(B.y-A.y)/(B.x-A.x),d=A.y-k*A.x;return ggAdd(env,{t:'line',k,d,F:ggMk(math.parse(`${gC(k)}*x+(${gC(d)})`)),cap:`Steigung k = ${gN(k)}`},GG_FN)}
+ case 'Steigung':{need(1);const o=env.lines[ggPrep(a[0])];if(!o)throw ggErr('Steigung braucht eine Gerade, z. B. Steigung(g). Für die Steigung einer Kurve an einer Stelle tippst du f\'(2).');if(!env.want&&!env.used.has('m'))env.want='m';return ggAdd(env,{t:'num',v:o.k,cap:'Steigung der Geraden'},GG_NUM)}
+ case 'Integral':{need(1,3);const F=ggFnArg(env,a[0]);if(a.length===3){const l=ggNum(env,a[1]),r=ggNum(env,a[2]);return ggAdd(env,{t:'num',v:ggSimpson(F.f,l,r),int:{F,l,r},cap:`Integral von ${gN(l)} bis ${gN(r)}`},GG_NUM)}
+  if(a.length===2)throw ggErr(`Integral: Es fehlt eine Grenze. ${ggSyn('Integral')}`);if(!F.poly||!F.coef)throw ggErr('Integral ohne Grenzen geht hier nur bei Polynomen. Mit Grenzen: Integral(f, 0, 4)');
+  const nd=math.simplify(math.parse(F.coef.map((c,i)=>c?`(${gC(c/(i+1))})*x^${i+1}`:'').filter(Boolean).join('+')||'0'));return ggAdd(env,{t:'fn',F:ggMk(nd),src:nd,dv:1,cap:'Stammfunktion'},GG_FN)}
+ case 'Löse':case 'NLöse':{need(1,2);let eq=ggPrep(a[0]),vn='x';if(!/\bx\b|\dx/.test(eq)&&/\bt\b|\dt/.test(eq)){vn='t';eq=eq.replace(/(\d)t\b/g,'$1*x').replace(/\bt\b/g,'x')}
+  const om=eq.match(/<=|>=|<|>|=/);const op=om?om[0]:'=';const parts=om?[eq.slice(0,om.index),eq.slice(om.index+op.length)]:[eq,'0'];if(/<=|>=|<|>|=/.test(parts[1]))throw ggErr('Löse: Bitte nur ein = (oder <, >) in der Gleichung.');
+  const nd=ggParse(env,ggDec(env,`(${parts[0]})-(${parts[1]||'0'})`));if(!ggHasX(nd))throw ggErr(`Löse: In der Gleichung kommt kein ${vn} vor.`);const F=ggMk(nd);const [l,r]=F.poly?[-300,300]:[-100,100];const z=ggZeros(F.f,F.d1,l,r);
+  if(op==='=')return ggAdd(env,{t:'list',xs:z,vn,cap:z.length?`${z.length} Lösung${z.length>1?'en':''}`:'keine Lösung'},GG_LIST);
+  const ok=x=>{const v=F.f(x);return op==='>'?v>0:op==='<'?v<0:op==='>='?v>=0:v<=0};const b=[-Infinity,...z,Infinity],iv=[];for(let i=0;i<b.length-1;i++){const m=!isFinite(b[i])?(isFinite(b[i+1])?b[i+1]-1:0):!isFinite(b[i+1])?b[i]+1:(b[i]+b[i+1])/2;if(ok(m)){if(iv.length&&iv[iv.length-1][1]===b[i]&&(op.length===2||!z.length))iv[iv.length-1][1]=b[i+1];else iv.push([b[i],b[i+1]])}}
+  const le=op.length===2?'≤':'<';const txt=iv.map(([p,q])=>!isFinite(p)&&!isFinite(q)?`${vn} ∈ ℝ`:!isFinite(p)?`${vn} ${le} ${gN(q)}`:!isFinite(q)?`${vn} ${op.length===2?'≥':'>'} ${gN(p)}`:`${gN(p)} ${le} ${vn} ${le} ${gN(q)}`);
+  return ggAdd(env,{t:'list',iv:txt,vn,cap:txt.length?'Bereiche, in denen die Ungleichung stimmt':'nirgends erfüllt'},GG_LIST)}
+ case 'Max':case 'Min':{need(3);const F=ggFnArg(env,a[0]),l=ggNum(env,a[1]),r=ggNum(env,a[2]);if(!(r>l))throw ggErr(`${cmd}: Der Start muss kleiner als das Ende sein.`);const p=ggOpt(F,l,r,cmd==='Max'?1:-1);return ggAdd(env,{t:'pt',x:p.x,y:p.y,cap:`${cmd==='Max'?'größter':'kleinster'} Wert in [${gN(l)}; ${gN(r)}]`},GG_PT)}
+ }
+ throw ggErr('Diesen Befehl kenne ich nicht.')}
+function ggDefFn(env,rhs,nm,isY){const cm=rhs.match(/^([A-Za-zÄÖÜäöüß]+)\s*\(/);if(cm&&GG_MAP[ggKey(cm[1])]){env.want=nm;return ggAny(env,rhs)}
+ rhs=ggDec(env,rhs);const node=ggParse(env,rhs);let src;try{src=math.parse(rhs)}catch(e){src=node}
+ if(nm)env.want=nm;return ggAdd(env,{t:'fn',F:ggMk(node),src,y:!!isY},GG_FN)}
+function ggAny(env,p){
+ const m=p.match(/^([A-Za-zÄÖÜäöüß]+)\s*\(([\s\S]*)\)\s*$/);
+ if(m&&ggOuter(p.slice(m[1].length).trim())){const cmd=GG_MAP[ggKey(m[1])];if(cmd)return ggCmd(env,cmd,ggSplit(m[2]));
+  if(/[äöüÄÖÜß]/.test(m[1])||(m[1].length>3&&!ggFnNode(env,m[1])&&typeof math[m[1]]!=='function'))throw ggErr(`Unbekannter Befehl „${m[1]}“.`+ggSuggest(m[1]))}
+ if(ggOuter(p)){const inner=p.slice(1,-1);let q=ggSplit(inner);if(q.length!==2&&inner.includes('|'))q=inner.split('|');if(q.length===2){env.want=env.want||null;return ggAdd(env,{t:'pt',x:ggNum(env,q[0]),y:ggNum(env,q[1])},GG_PT)}}
+ if(/[<>]|[^<>=!]=[^=]/.test(p)&&!/^[A-Za-z]\w*\s*=/.test(p)){env.hint=`Gleichungen löst GeoGebra mit Löse(${p})`;return ggCmd(env,'Löse',[p])}
+ const s=ggDec(env,p);const node=ggParse(env,s);
+ if(ggHasX(node)){let src;try{src=math.parse(s)}catch(e){src=node}return ggAdd(env,{t:'fn',F:ggMk(node),src},GG_FN)}
+ let v;try{v=node.evaluate({})}catch(e){throw ggErr('Das kann ich nicht ausrechnen.')}if(typeof v!=='number')throw ggErr('Das Ergebnis ist keine Zahl.');return ggAdd(env,{t:'num',v},GG_NUM)}
+function ggExec(env,raw,ei){env.cur={ei};env.forced=((env.forcedMap&&env.forcedMap[ei])||[]).slice();env.want=null;env.note='';env.hint='';
+ const p=ggPrep(raw);if(!p)throw ggErr('Die Eingabe ist leer.');let m;
+ if((m=p.match(/^x\s*=\s*([^=<>]+)$/))&&!/x/.test(m[1])){const v=ggNum(env,ggDec(env,m[1]));return ggAdd(env,{t:'vline',v},GG_FN)}
+ if((m=p.match(/^y\s*=\s*([^=<>]+)$/)))return ggDefFn(env,m[1],null,true);
+ if((m=p.match(/^([A-Za-z]\w*)\s*(?:\(\s*([a-z])\s*\))?\s*[:=]\s*([^=][\s\S]*)$/))&&!/^(x|y)$/.test(m[1])){const nm=m[1],v=m[2];let rhs=m[3].trim();
+  if(v){if(v!=='x')rhs=rhs.replace(new RegExp('(\\d)'+v+'\\b','g'),'$1*x').replace(new RegExp('\\b'+v+'\\b','g'),'x');return ggDefFn(env,rhs,nm)}
+  if(/^y\s*=/.test(rhs))return ggDefFn(env,rhs.replace(/^y\s*=/,''),nm,true);
+  env.want=nm;return ggAny(env,rhs)}
+ return ggAny(env,p)}
+function ggShow(o){const n=ggDN(o.n);
+ if(o.t==='fn'&&o.dv&&o.F.coef)return `${n}(x) = ${gPoly(o.F.coef)}`;
+ if(o.t==='fn')return o.y?`${n}: y = ${gTxt(o.src)}`:`${n}(x) = ${gTxt(o.src)}`;
+ if(o.t==='line')return `${n}: y = ${gLin(o.k,o.d)}`;if(o.t==='vline')return `${n}: x = ${gN(o.v)}`;
+ if(o.t==='pt')return `${n} = (${gN(o.x)}, ${gN(o.y)})`;if(o.t==='num')return `${n} = ${gN(o.v)}`;
+ if(o.t==='list')return `${n} = {${o.iv?o.iv.join(', '):o.xs.map(x=>`${o.vn} = ${gN(x)}`).join(', ')}}`;return n}
+function ggTry(lines){const env=ggNewEnv([-10,10]);return lines.map((l,i)=>{const b=env.objs.length;try{ggExec(env,l,i);const made=env.objs.filter(o=>o.ei===i);return made.length?made:env.note||'nichts gefunden'}catch(e){return '⚠ '+(e.gg?e.message:'Fehler')}})}
+/* --- Algebra-Ansicht im Plotter --- */
+let GGE=null,GGQ=null,ggEnv=null,ggDrawFn=null,ggEdit=-1,ggHist=[],ggHi=-1,ggAcI=0,ggAcW=0;
+function ggLoad(){if(!GGE)GGE=(store.get('ggE',[])||[]).filter(e=>e&&typeof e.i==='string').map(e=>({i:e.i,n:e.n||[],h:e.h||[]}))}
+function ggSave(){store.set('ggE',GGE.map(e=>({i:e.i,n:e.n,h:e.h})))}
+function ggReplay(){ggLoad();const env=ggNewEnv([P.x0,P.x1]);try{env.fns.f={node:math.parse(normExpr(P.expr))};env.used.add('f')}catch(e){}
+ env.forcedMap=GGE.map(e=>e.n||[]);GGE.forEach((e,i)=>{e.err='';try{ggExec(env,e.i,i)}catch(er){e.err=er.gg?er.message:'Das kann ich nicht ausführen.'}e.n=env.objs.filter(o=>o.ei===i).map(o=>o.n);e.note=env.note;e.hint=env.hint});ggEnv=env;ggSave()}
+function ggColor(i){return GG_COL[i%GG_COL.length]}
+function ggRender(){const box=document.getElementById('ggList');if(!box)return;ggLoad();
+ box.innerHTML=GGE.map((e,i)=>{const col=ggColor(i),objs=ggEnv?ggEnv.objs.filter(o=>o.ei===i):[];
+  const rows=objs.length?objs.map(o=>{const on=!e.h.includes(o.n),canVis=!(o.t==='num'&&!o.int)&&o.t!=='list';return `<div class="ggRow">${canVis?`<button class="vis ${on?'on':''}" data-ggvis="${i}|${esc(o.n)}" style="--c:${col}" aria-pressed="${on}" aria-label="${esc(ggDN(o.n))} ein- oder ausblenden"></button>`:'<span class="ggNoVis"></span>'}<span class="aval" data-gged="${i}" title="Antippen zum Bearbeiten">${esc(ggShow(o))}${o.cap?`<small>${esc(o.cap)}</small>`:''}</span></div>`}).join('')
+   :`<div class="ggRow"><span class="ggNoVis">⚠</span><span class="aval ${e.err?'ggErrT':''}" data-gged="${i}">${esc(e.err||e.note||'nichts gefunden')}</span></div>`;
+  return `<div class="ai ggItem${ggEdit===i?' editing':''}"><div class="ggRows">${rows}<div class="ggDef">${esc(e.i)}${e.hint?` · <span class="ggHintT">${esc(e.hint)}</span>`:''}</div></div><button type="button" class="ggDel" data-ggdel="${i}" aria-label="Eingabe ${esc(e.i)} löschen" title="Löschen">×</button></div>`}).join('')}
+function ggDraw(k){if(!ggEnv)return;const {c,X,Y,H,curve,dot,lbl,nameAt}=k;ggLoad();
+ const vis=o=>{const e=GGE[o.ei];return e&&!e.h.includes(o.n)};
+ ggEnv.objs.forEach(o=>{if(!vis(o))return;const col=ggColor(o.ei);
+  if(o.t==='num'&&o.int){const {F,l,r}=o.int;c.save();c.fillStyle=col;c.globalAlpha=.2;c.beginPath();c.moveTo(X(l),Y(0));for(let i=0;i<=240;i++){const x=l+(r-l)*i/240,y=F.f(x);c.lineTo(X(x),Y(isFinite(y)?y:0))}c.lineTo(X(r),Y(0));c.closePath();c.fill();c.restore()}
+  else if(o.F&&(o.t==='fn'||o.t==='line')){curve(o.F.f,col,2.4);nameAt(o.F.f,ggDN(o.n),col)}
+  else if(o.t==='vline'){c.strokeStyle=col;c.lineWidth=2.2;c.beginPath();c.moveTo(X(o.v),0);c.lineTo(X(o.v),H);c.stroke()}});
+ ggEnv.objs.forEach(o=>{if(o.t==='pt'&&vis(o)&&isFinite(o.y)){const col=ggColor(o.ei);dot(o.x,o.y,col,5.5);lbl(ggDN(o.n),X(o.x)+8,Y(o.y)+20,col)}})}
+function ggMsg(t,ok){const m=document.getElementById('ggMsg');if(!m)return;m.className='fb '+(t?ok?'ok':'bad':'');m.textContent=t||''}
+function ggRefresh(){ggReplay();ggRender();if(ggDrawFn)ggDrawFn()}
+function ggSetF(rhs){const pin=document.getElementById('pin');if(!pin)return;pin.value=rhs.replace(/(\d),(\d)/g,'$1.$2');pin.dispatchEvent(new Event('input'))}
+function ggFDef(s){const m=ggPrep(s).match(/^f\s*(?:\(\s*([a-z])\s*\))?\s*[:=]\s*([\s\S]+)$/);if(!m||!m[1]&&!/x/.test(m[2]))return null;let r=m[2];if(/^([A-Za-zÄÖÜäöüß]+)\s*\(/.test(r)&&GG_MAP[ggKey(r.match(/^([A-Za-zÄÖÜäöüß]+)/)[1])])return null;if(m[1]&&m[1]!=='x')r=r.replace(new RegExp('(\\d)'+m[1]+'\\b','g'),'$1*x').replace(new RegExp('\\b'+m[1]+'\\b','g'),'x');return r}
+function ggSubmit(){const inp=document.getElementById('ggIn');const s=inp.value.trim();if(!s)return;ggHist.unshift(s);ggHi=-1;ggAcHide();
+ const fr=ggFDef(s);if(fr){try{ggMk(math.parse(normExpr(fr)))}catch(e){ggMsg('Diese Funktion kann ich nicht lesen. Beispiel: f(x)=0.5x^3-2x+1',false);return}ggSetF(fr);{const pf=document.getElementById('pfit');if(pf)pf.click()}inp.value='';ggEdit=-1;ggMsg(/\d,\d/.test(fr)?'✓ f wurde geändert. Tipp: GeoGebra schreibt Dezimalzahlen mit Punkt.':'✓ f wurde geändert. Alle Befehle mit f rechnen jetzt mit der neuen Funktion.',true);return}
+ ggLoad();const nm=(ggPrep(s).match(/^([A-Za-z]\w*)\s*(?:\(\s*[a-z]\s*\))?\s*[:=](?!=)/)||[])[1];let idx=ggEdit;
+ if(idx<0&&nm){const j=GGE.findIndex(e=>e.n.length===1&&e.n[0]===nm);if(j>=0)idx=j;else{const k=GGE.findIndex(e=>e.n.includes(nm));if(k>=0){ggMsg(`⚠ Der Name ${ggDN(nm)} gehört schon zu „${GGE[k].i}“. Nimm einen anderen Namen, z. B. ${/^[A-Z]/.test(nm)?'P':'w'}${s.slice(nm.length)}`,false);return}}}
+ const backup=GGE.map(e=>({...e,n:[...e.n],h:[...e.h]}));
+ if(idx>=0)GGE[idx]={i:s,n:GGE[idx].n,h:GGE[idx].h};else GGE.push({i:s,n:[],h:[]});const at=idx>=0?idx:GGE.length-1;
+ ggReplay();const e=GGE[at];
+ if(e.err){GGE=backup;ggReplay();ggRender();ggMsg('⚠ '+e.err,false);return}
+ inp.value='';ggEdit=-1;ggRender();if(ggDrawFn)ggDrawFn();ggMsg(e.note?e.note:e.hint?'Tipp: '+e.hint+'.':'',!e.note);ggViewPts(at)}
+function ggViewPts(i){if(!ggEnv)return;const xs=ggEnv.objs.filter(o=>o.ei===i&&o.t==='pt'&&isFinite(o.x)).map(o=>o.x);if(!xs.length)return;const lo=Math.min(...xs),hi=Math.max(...xs);if(lo>=P.x0&&hi<=P.x1)return;const pad=Math.max(1,(hi-lo)*.25);P.x0=Math.min(P.x0,lo-pad);P.x1=Math.max(P.x1,hi+pad);const f=document.getElementById('pfit');if(f)f.click()}
+function ggAcList(w){const k=ggKey(w),seen=new Set(),out=[];const add=n=>{if(seen.has(n))return;seen.add(n);GG_CMDS.find(c=>c[0]===n)[1].forEach(s=>out.push([n,s]))};GG_CMDS.forEach(([n])=>{if(ggKey(n).startsWith(k))add(n)});Object.entries(GG_ALIAS).forEach(([a,n])=>{if(ggKey(a).startsWith(k))add(n)});return out.slice(0,8)}
+function ggAcUpd(){const inp=document.getElementById('ggIn'),ul=document.getElementById('ggAc');if(!inp||!ul)return;const before=inp.value.slice(0,inp.selectionStart);const m=before.match(/(?:^|[^A-Za-zÄÖÜäöüß_'])([A-Za-zÄÖÜäöüß]{2,})$/);if(!m){ggAcHide();return}
+ const list=ggAcList(m[1]);if(!list.length||list.every(([n])=>n===m[1]&&inp.value[inp.selectionStart]==='(')){ggAcHide();return}ggAcW=m[1].length;ggAcI=0;
+ ul.innerHTML=list.map(([n,s],k)=>`<li role="option" id="ggo${k}" data-ac="${n}" aria-selected="${k===0}" class="${k?'':'on'}"><b>${n}</b>( ${esc(s)} )</li>`).join('');ul.hidden=false;inp.setAttribute('aria-expanded','true')}
+function ggAcHide(){const ul=document.getElementById('ggAc');if(ul){ul.hidden=true;ul.innerHTML=''}const inp=document.getElementById('ggIn');if(inp)inp.setAttribute('aria-expanded','false')}
+function ggAcMove(d){const li=[...document.querySelectorAll('#ggAc li')];if(!li.length)return;ggAcI=(ggAcI+d+li.length)%li.length;li.forEach((x,k)=>{x.classList.toggle('on',k===ggAcI);x.setAttribute('aria-selected',k===ggAcI)});li[ggAcI].scrollIntoView({block:'nearest'})}
+function ggAcPick(n){const inp=document.getElementById('ggIn');const pos=inp.selectionStart,v=inp.value,st=pos-ggAcW;const hasP=v[pos]==='(';inp.value=v.slice(0,st)+n+(hasP?'':'()')+v.slice(pos);const c=st+n.length+1;inp.focus();inp.setSelectionRange(c,c);ggAcHide()}
+function ggInject(lines,src){ggLoad();let fChanged=false;const added=[];lines.forEach(l=>{const fr=ggFDef(l);if(fr){ggSetF(fr);fChanged=true;return}const k=l.replace(/\s/g,'');if(!GGE.some(e=>e.i.replace(/\s/g,'')===k))GGE.push({i:l,n:[],h:[]});added.push(GGE.findIndex(e=>e.i.replace(/\s/g,'')===k))});
+ ggRefresh();if(fChanged){const f=document.getElementById('pfit');if(f)f.click()}added.forEach(ggViewPts);const errs=added.map(i=>GGE[i]).filter(e=>e&&e.err);
+ ggMsg(errs.length?'⚠ '+errs[0].err:(src==='page'?'✓ Eingetragen: ':'✓ Vom Mathe-Bot eingetragen: ')+lines.join('  ·  '),!errs.length);const card=document.querySelector('.ggCard');if(card)card.scrollIntoView({behavior:'smooth',block:'start'})}
+function ggSend(lines){if(!document.body.classList.contains('botSplit'))closeBot();if(location.hash==='#werkzeuge'&&document.getElementById('ggIn'))ggInject(lines);else{GGQ=lines;location.hash='#werkzeuge'}}
+function ggReset(){ggLoad();if(GGE.length&&!confirm('Alle eigenen Eingaben löschen und zur Standardansicht zurück?'))return;GGE=[];ggSave();ggEdit=-1;P.expr=PRESETS[1][1];store.set('pexpr',P.expr);Object.assign(P,{x0:-2,x1:9,y0:-3,y1:8,tx:2,sa:1,sb:6,show:{f:true,d1:false,d2:false,tan:true,sec:false}});viewTools();const m=document.getElementById('ggMsg');if(m){m.className='fb ok';m.textContent='✓ Zurückgesetzt: Standardfunktion und Standardansicht.'}}
+function ggInit(draw){ggDrawFn=draw;ggReplay();ggRender();const inp=document.getElementById('ggIn'),alg=document.getElementById('alg');
+ inp.addEventListener('input',()=>{ggAcUpd();if(!inp.value)ggMsg('')});inp.addEventListener('click',ggAcUpd);inp.addEventListener('blur',()=>setTimeout(ggAcHide,150));
+ inp.addEventListener('keydown',e=>{const open=!document.getElementById('ggAc').hidden;
+  if(open&&(e.key==='ArrowDown'||e.key==='ArrowUp')){e.preventDefault();ggAcMove(e.key==='ArrowDown'?1:-1);return}
+  if(open&&(e.key==='Enter'||e.key==='Tab')){e.preventDefault();const li=document.querySelectorAll('#ggAc li')[ggAcI];if(li)ggAcPick(li.dataset.ac);return}
+  if(e.key==='Escape'){if(open)ggAcHide();else if(ggEdit>=0){ggEdit=-1;inp.value='';ggRender();ggMsg('')}return}
+  if(e.key==='Enter'){e.preventDefault();ggSubmit();return}
+  if(!open&&e.key==='ArrowUp'&&ggHist.length){e.preventDefault();ggHi=Math.min(ggHist.length-1,ggHi+1);inp.value=ggHist[ggHi]}
+  if(!open&&e.key==='ArrowDown'&&ggHi>=0){e.preventDefault();ggHi--;inp.value=ggHi>=0?ggHist[ggHi]:''}});
+ document.getElementById('ggAc').addEventListener('mousedown',e=>{const li=e.target.closest('[data-ac]');if(li){e.preventDefault();ggAcPick(li.dataset.ac)}});
+ alg.addEventListener('click',e=>{const v=e.target.closest('[data-ggvis]'),d=e.target.closest('[data-ggdel]'),ed=e.target.closest('[data-gged]');
+  if(v){const [i,n]=v.dataset.ggvis.split('|');const h=GGE[+i].h;const k=h.indexOf(n);k>=0?h.splice(k,1):h.push(n);ggSave();ggRender();draw();return}
+  if(d){GGE.splice(+d.dataset.ggdel,1);if(ggEdit>=0){ggEdit=-1;inp.value=''}ggRefresh();ggMsg('');return}
+  if(ed){ggEdit=+ed.dataset.gged;inp.value=GGE[ggEdit].i;ggRender();inp.focus();inp.setSelectionRange(inp.value.length,inp.value.length);ggMsg('Bearbeiten: Enter übernimmt die Änderung, Esc bricht ab.',true)}});
+ document.getElementById('pin').addEventListener('input',()=>{ggReplay();ggRender();draw()});document.getElementById('ppre').addEventListener('change',()=>{ggReplay();ggRender();draw()});
+ document.getElementById('ggReset').onclick=ggReset;
+ document.getElementById('ggHelp').onclick=()=>askAbout('GeoGebra','','gg','Welche GeoGebra-Befehle brauche ich für die SA?');
+ document.querySelectorAll('[data-ggrun]').forEach(b=>b.addEventListener('click',()=>ggInject(b.dataset.ggrun.split('||'),'page')));
+ if(GGQ){const q=GGQ;GGQ=null;setTimeout(()=>ggInject(q),60)}}
+/* --- Spickzettel: Du suchst … → Tipp ein … → Lies ab … --- */
+const GG_SHEET=[
+ ['Funktion eingeben','f(x)=0.08x^3-0.96x^2+3.3x','Der Graph erscheint. Dezimalzahlen mit Punkt, Hochzahl mit ^.',null],
+ ['Funktionswert bei x = 3','f(3)','eine Zahl: der y-Wert bei x = 3',['f(3)']],
+ ['Ableitungsfunktion','Ableitung(f)',"f'(x) = …",['Ableitung(f)']],
+ ['Steigung / momentane Änderungsrate bei x = 2',"f'(2)",'eine Zahl: die Steigung genau bei x = 2',["f'(2)"]],
+ ['Mittlere Änderungsrate in [1; 5]','(f(5)-f(1))/(5-1)','eine Zahl: Änderung im Schnitt pro 1 x-Einheit',['(f(5)-f(1))/(5-1)']],
+ ['Absolute Änderung von x = 1 bis 5','f(5)-f(1)','eine Zahl (mit der Einheit von f)',['f(5)-f(1)']],
+ ['Relative Änderung von x = 1 bis 5','(f(5)-f(1))/f(1)','eine Zahl; mal 100 = Prozent',['(f(5)-f(1))/f(1)']],
+ ['Nullstellen','Nullstelle(f)','Punkte auf der x-Achse: der x-Wert ist die Nullstelle',['Nullstelle(f)']],
+ ['Hoch- und Tiefpunkte','Extremum(f)','Punkte; darunter steht Hoch- oder Tiefpunkt',['Extremum(f)']],
+ ['Wendepunkt','Wendepunkt(f)','der Punkt, an dem die Krümmung wechselt',['Wendepunkt(f)']],
+ ['Wo steigt f?',"Löse(f'(x)>0)",'x-Bereiche, in denen f steigt',["Löse(f'(x)>0)"]],
+ ['Krümmung bei x = 2',"f''(2)",'plus = positiv gekrümmt ☺, minus = negativ gekrümmt ☹',["f''(2)"]],
+ ['Tangente bei x = 2','Tangente(2, f)','die Gerade y = k·x + d',['Tangente(2, f)']],
+ ['Wann ist f(x) = 5?','Löse(f(x)=5)','eine Liste mit allen x-Werten',['Löse(f(x)=5)']],
+ ['Schnittpunkt mit einer zweiten Funktion','g(x)=2, dann Schnittpunkt(f, g)','die Schnittpunkte als Punkte',['g(x)=2','Schnittpunkt(f, g)']],
+ ['Größter Wert zwischen x = 0 und 10','Max(f, 0, 10)','der Punkt mit dem größten y-Wert (Ränder zählen mit)',['Max(f, 0, 10)']],
+ ['Weg → Geschwindigkeit → Beschleunigung',"s(x)=5x^2, dann s'(3) und s''(3)","s'(3) = Geschwindigkeit, s''(3) = Beschleunigung (in GeoGebra x statt t)",['s(x)=5x^2',"s'(3)","s''(3)"]],
+ ['Fläche unter dem Graphen','Integral(f, 0, 4)','eine Zahl, die Fläche wird eingefärbt',['Integral(f, 0, 4)']]
+];
+function ggCode(s){return s.split(', dann ').map(x=>x.split(' und ').map(y=>`<code class="ggc">${esc(y)}</code>`).join(' und ')).join(', dann ')}
+function ggSheetHTML(mode){if(mode==='form')return `<section class="ggForm"><h4>GeoGebra-Befehle für die SA</h4>${GG_SHEET.map(([w,c,r])=>`<p><b>${esc(w)}:</b> ${ggCode(c)} <small>→ ${esc(r)}</small></p>`).join('')}</section>`;
+ return `<div class="ggS">${GG_SHEET.map(([w,c,r,run])=>`<div class="r"><span class="w"><small>Du suchst</small> <b>${esc(w)}</b></span><span><small>Tipp ein</small> ${ggCode(c)}</span><span><small>Lies ab</small> ${esc(r)}</span>${run?(mode==='chat'?`<button data-bgg="${esc(run.join('||'))}" title="Direkt in GeoGebra eintragen" aria-label="${esc(w)} direkt in GeoGebra eintragen">▶</button>`:`<button data-ggrun="${esc(run.join('||'))}" aria-label="${esc(w)} ausprobieren">▶ Ausprobieren</button>`):'<span></span>'}</div>`).join('')}</div>`}
+/* --- Mathe-Bot: GeoGebra-Befehls-Übersetzer --- */
+const GG_ASK=/geo ?gebra|gegebra|geogebr|\bggb\b|befehl|eintipp|ein ?tippen|was (muss|soll) ich (da |hier |dort )?(eingeben|eintippen|eintragen)|technologie|\bcas\b|(mit|am|im) (rechner|taschenrechner|plotter) (lösen|machen|rechnen)/;
+function ggParams(low){const N='-?\\d+(?:[.,]\\d+)?',n=s=>+String(s).replace(',','.');let x0=null,iv=null,val=null,m;
+ if((m=low.match(new RegExp('\\[\\s*('+N+')\\s*[;|]\\s*('+N+')\\s*\\]')))||(m=low.match(/\[\s*(-?\d+)\s*,\s*(-?\d+)\s*\]/))||(m=low.match(new RegExp('(?:von|zwischen)\\s+(?:[xt]\\s*=\\s*)?('+N+')\\s+(?:bis|und)\\s+(?:[xt]\\s*=\\s*)?('+N+')'))))iv=[n(m[1]),n(m[2])];
+ if((m=low.match(new RegExp('(?:bei|an der stelle|stelle|zeitpunkt|nach|[xt]_?0\\s*=)\\s*(?:[xt]\\s*=\\s*)?('+N+')'))))x0=n(m[1]);
+ if((m=low.match(new RegExp('f\\(x\\)\\s*=\\s*('+N+')\\s*\\??\\s*$')))||(m=low.match(new RegExp('(?:wert|höhe|gleich|erreicht|den wert)\\s*(?:von\\s*)?('+N+')'))))val=n(m[1]);
+ return{x0,iv,val}}
+function ggPlan(k,fs,low,q){const {x0:X,iv,val}=ggParams(low);const x0=X??2,[a,b]=iv||[1,5],v=val??5;const weg=k==='weg';const F=fs||(weg?'5x^2':'x^3-6x^2+9x+1');
+ const T={abs:['Absolute Änderung',[`f(${b})-f(${a})`],`Die Zahl ist die absolute Änderung von x = ${a} bis x = ${b} (mit der Einheit von f).`],
+  rel:['Relative Änderung',[`(f(${b})-f(${a}))/f(${a})`],'Die Zahl mal 100 ergibt die Änderung in Prozent.'],
+  dq:['Mittlere Änderungsrate',[`(f(${b})-f(${a}))/(${b}-${a})`],`Die Zahl ist die mittlere Änderungsrate in [${a}; ${b}]: So viel ändert sich f im Schnitt pro 1 x-Einheit.`],
+  mom:['Momentane Änderungsrate',[`f'(${x0})`],`Die Zahl ist die Steigung genau bei x = ${x0}, also die momentane Änderungsrate.`],
+  abl:['Ableitung',['Ableitung(f)'],"Das ist f'(x). Danach liefert f'(2) die Steigung an der Stelle 2."],
+  tan:['Tangente',[`Tangente(${x0}, f)`],'Das ist die Tangente y = k·x + d. k ist die Steigung, d ist der Schnittpunkt mit der y-Achse.'],
+  extrem:['Hoch- und Tiefpunkte',['Extremum(f)'],"Das sind die Hoch- und Tiefpunkte; unter jedem Punkt steht, welcher es ist. Zur Kontrolle f''(x-Wert) eintippen: minus = Hochpunkt, plus = Tiefpunkt."],
+  wende:['Wendepunkt',['Wendepunkt(f)'],'Das ist der Wendepunkt: Dort wechselt die Krümmung.'],
+  mono:['Monotonie (wo steigt f?)',['Extremum(f)',"Löse(f'(x)>0)"],'Die Liste zeigt die x-Bereiche, in denen f steigt. Dazwischen fällt f. Die Grenzen sind die Extremstellen.'],
+  kruem:['Krümmung',[`f''(${x0})`],'Plus → positiv gekrümmt ☺ (Linkskurve), minus → negativ gekrümmt ☹ (Rechtskurve).'],
+  nst:['Nullstellen',['Nullstelle(f)'],'Diese Punkte liegen auf der x-Achse. Der x-Wert ist jeweils eine Nullstelle.'],
+  schnitt:['Schnittpunkte',['g(x)=2','Schnittpunkt(f, g)'],'Zuerst die zweite Funktion als g(x)=… eintippen (hier als Beispiel g(x)=2). Dann zeigt GeoGebra die Schnittpunkte.'],
+  loes:[`Wann ist f(x) = ${v}?`,[`Löse(f(x)=${v})`],`Die Liste zeigt alle x-Werte, an denen f den Wert ${v} hat.`],
+  wert:['Funktionswert',[`f(${x0})`],`Die Zahl ist der y-Wert bei x = ${x0}.`],
+  global:['Größter und kleinster Wert',[`Max(f, ${a}, ${b})`,`Min(f, ${a}, ${b})`],`Das sind der größte und der kleinste Wert zwischen x = ${a} und x = ${b}; die Ränder zählen mit.`],
+  integ:['Integral (Fläche)',[`Integral(f, ${a}, ${b})`],'Die Zahl ist das Integral. GeoGebra färbt die Fläche ein.'],
+  weg:['Geschwindigkeit und Beschleunigung',[`s'(${x0})`,`s''(${x0})`],`s'(${x0}) ist die Geschwindigkeit, s''(${x0}) die Beschleunigung nach ${x0} Zeiteinheiten. In GeoGebra heißt die Variable x statt t.`],
+  int:['Interpretieren mit GeoGebra',[`f'(${x0})`],'GeoGebra rechnet nur die Zahl aus. Den Satz schreibst du selbst: Wann? Was? Wie viel mit Einheit? Im Mittel oder momentan?']};
+ if(k==='quad'){const m=String(q).replace(/−/g,'-').match(/([-+*/^().,\dx\s]*x[-+*/^().,\dx\s]*=[-+*/^().,\dx\s]+)/);const eq=m?m[1].trim().replace(/(\d),(\d)/g,'$1.$2'):'x^2-4x=0';return{t:'Gleichung lösen',lines:[`Löse(${eq})`],read:'Die Liste zeigt alle Lösungen der Gleichung.',ex:!m}}
+ const e=T[k]||T.mom;return{t:e[0],lines:[`${weg?'s':'f'}(x)=${F}`,...e[1]],read:e[2],ex:!fs}}
+function ggBotTopic(low){if(/tangente/.test(low))return 'tan';if(/wendepunkt|wendestelle/.test(low))return 'wende';if(/nullstell|x-achse schneid/.test(low))return 'nst';
+ if(/lös|gleichung/.test(low)&&/x[^=]*=[^=]*\d|\d[^=]*=[^=]*x/.test(low)&&!/f\(x\)\s*=/.test(low))return 'quad';if(/schnittpunkt|schneiden sich|schnitt mit/.test(low))return 'schnitt';if(/integral|fläche/.test(low))return 'integ';
+ if(/(größt|kleinst|maximal|minimal|höchst)\w* wert|max\(|min\(/.test(low)&&/\[|zwischen|von .* bis|intervall|rand/.test(low))return 'global';
+ if(/wann (ist|hat|erreicht)|den wert \d|erreicht .*\d|f\(x\)\s*=\s*-?\d+(?:[.,]\d+)?\s*\??\s*$/.test(low)&&!/steig|fällt|änderung/.test(low))return 'loes';if(/funktionswert|wert (bei|an)|f\(\d/.test(low))return 'wert';
+ if(/steigt|fällt|monoton/.test(low))return 'mono';const t=topicOf(low);if(t==='global')return 'global';if(t==='hoeher')return 'abl';return t?bKey(t)||(t==='quad'?'quad':null):null}
+function ggBot(q,low){const all=/alle befehle|welche (geogebra-?)?befehle|übersicht|liste|spickzettel|für die sa\b/.test(low);let k=all?null:ggBotTopic(low);let fs=null;const g=grabFn(q);if(g&&!/^\s*x\s*$/.test(g.f))fs=g.f;
+ const r=ctx&&ctx.ref;if(!all&&r&&(!k||!fs)){const t=r.t||r.task,p=r.part||(r.cur?{q:r.cur.q,steps:r.cur.steps||[]}:null);if(!k)k=bTopic(p?strip(p.q||'')+' '+(t?t.t:''):'',t?t.t+' '+((t.parts||[]).map(x=>strip(x.q||'')).join(' ')):'');
+  if(!fs){const tc=s=>strip(s||'').replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g,'($1)/($2)').replace(/\{,\}/g,',').replace(/\\cdot/g,'*').replace(/\\(,|;|!|left|right)/g,'').replace(/\\[a-zA-Z]+/g,' ').replace(/[{}]/g,'');const gg=(p&&grabFn(tc(p.q)))||(t&&t.q&&grabFn(tc(t.q)))||null;if(gg)fs=gg.f}}
+ if(!k)return `<p><b>🖥️ GeoGebra-Spickzettel für die SA</b></p><p>Immer zuerst die Funktion eintippen, z. B. <code class="ggc">f(x)=0.5x^3-2x</code>. Dann suchst du dir unten aus, was gefragt ist. Mit ▶ trage ich den Befehl direkt in GeoGebra ein.</p>${ggSheetHTML('chat')}<p><small>Frag mich auch gezielt, z. B. „Wie finde ich Hochpunkte in GeoGebra?“ oder „Welchen Befehl brauche ich für die Tangente bei x = 3?“</small></p>`;
+ let P=ggPlan(k,fs,low,q);let res=ggTry(P.lines);if(fs&&typeof res[0]==='string'){P=ggPlan(k,null,low,q);res=ggTry(P.lines)}const shown=res.map((x,i)=>({x,i})).filter(o=>!(i0=>/^[fs]\(x\)=/.test(P.lines[i0]))(o.i));
+ const out=shown.map(({x})=>typeof x==='string'?esc(x):x.map(o=>esc(ggShow(o))+(o.cap&&o.t==='pt'?` <small>(${esc(o.cap)})</small>`:'')).join(', ')).join(' · ');
+ const steps=P.lines.map((l,i)=>`<li><span>Schritt ${i+1}</span>${/^[fsg]\(x\)=/.test(l)?(i===0?'Funktion eintippen':'Zweite Funktion eintippen'):'Befehl eintippen'}: <code class="ggc">${esc(l)}</code></li>`).join('');
+ return `<p><b>🖥️ ${esc(P.t)} in GeoGebra</b></p><ol class="zeroSteps">${steps}<li><span>Schritt ${P.lines.length+1}</span>GeoGebra zeigt: <b>${out||'–'}</b><br>${esc(P.read)}</li></ol>${P.ex?'<p><small>Das ist eine Beispiel-Funktion. Tipp statt dessen deine Funktion aus der Angabe ein.</small></p>':''}<p>💡 In GeoGebra: Dezimalzahlen mit <b>Punkt</b> (0.5), Hochzahl mit <b>^</b>, Malpunkt darfst du weglassen (3x).</p><div class="bRow"><button data-bgg="${esc(P.lines.join('||'))}">▶ Direkt in GeoGebra eintragen</button><button data-bq="Welche GeoGebra-Befehle brauche ich für die SA?">📋 Alle Befehle</button></div>`}
+
 /* ---------- Werkzeuge: Plotter + Taschenrechner ---------- */
 const PRESETS=[['eigene',''],['Musterbsp. S. 34','0.08x^3-0.96x^2+3.3x'],['2.38 a','-0.06x^3+0.2x^2+x+3'],['2.38 b','3/64x^3-9/16x^2+15'],['2.38 c','3x^3-5x^2+3'],['2.38 d','x^3+6x+10'],['2.38 e','-0.5x^3+6x^2-22.5x+35'],['2.48 Hochwasser','0.3x^4-4.5x^3+15x^2'],['2.50 Bungee','4/81*(x^5-15x^4+60x^3)'],['2.28 Ampeln','-1/64x^3+15/16x^2'],['1.33 Drohne','-0.00097x^4+0.06x^3-1.203x^2+7.96x+10'],['2.46 Hubschrauber','-1/600x^3+13/80x^2'],['U-Bahn','-1/180x^3+1/2x^2'],['1.07 b','10-x-sin(x^2/10)']];
 let P={expr:store.get('pexpr','0.08x^3-0.96x^2+3.3x'),x0:-2,x1:9,y0:-3,y1:8,show:{d1:false,d2:false,tan:true,sec:false},tx:2,sa:1,sb:6};
 let pc=null;
 function viewTools(){
  render(`<section class="band"><div class="wrap"><h2>Taschenrechner &amp; Funktionsplotter</h2>
- <p class="lead" style="font-size:17px">Aufgebaut wie GeoGebra: Algebra-Ansicht und Grafik (am Handy steht die Algebra-Ansicht unter dem Graphen). Mit dem Kreis vor einer Zeile blendest du ein Objekt ein oder aus. Das echte GeoGebra kann man hier nicht einbetten: <a href="https://www.geogebra.org/calculator" target="_blank" rel="noopener">geogebra.org/calculator</a></p>
+ <p class="lead" style="font-size:17px">Aufgebaut wie GeoGebra: links die Algebra-Ansicht, rechts die Grafik (am Handy darunter). In die <b>Eingabe-Zeile</b> tippst du echte GeoGebra-Befehle wie <code class="ggc">Extremum(f)</code> oder <code class="ggc">Tangente(2, f)</code>. Nach zwei Buchstaben schlägt sie passende Befehle vor. Das Original: <a href="https://www.geogebra.org/calculator" target="_blank" rel="noopener">geogebra.org/calculator</a></p>
  <div class="tools gg" style="margin-top:16px"><div class="card ggCard">
-  <div class="ggHead"><select id="ppre" aria-label="Beispiel aus dem Buch">${PRESETS.map((p,i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}</select><button id="pfit">Ansicht anpassen</button><button id="pgg">GeoGebra-Eingabe kopieren</button><span id="pggok" class="ggok"></span></div>
+  <div class="ggHead"><select id="ppre" aria-label="Beispiel aus dem Buch">${PRESETS.map((p,i)=>`<option value="${i}">${esc(p[0])}</option>`).join('')}</select><button id="pfit">Ansicht anpassen</button><button id="ggReset" title="Eigene Eingaben löschen, Standardfunktion und Standardansicht">↺ Zurücksetzen</button><button id="ggHelp">💬 Welcher Befehl?</button><button id="pgg" class="ghost">f kopieren</button><span id="pggok" class="ggok"></span></div>
   <div class="ggMain">
    <div class="alg" id="alg">
     <div class="ai"><button class="vis" data-vis="f" style="--c:var(--c1)" aria-label="f ein- oder ausblenden"></button><label class="ain"><span>f(x) =</span><input id="pin" value="${esc(P.expr)}" spellcheck="false" autocomplete="off"></label></div>
     <div class="fb" id="perr"></div>
+    <div id="ggList"></div>
+    <div class="ai ggIn"><span class="ggPlus" aria-hidden="true">+</span><div class="ggBox"><input id="ggIn" placeholder="Eingabe …  z. B. Extremum(f)" aria-label="GeoGebra-Eingabe" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" role="combobox" aria-autocomplete="list" aria-controls="ggAc" aria-expanded="false"><ul id="ggAc" class="ggAc" role="listbox" hidden></ul></div></div>
+    <div class="fb" id="ggMsg" aria-live="polite"></div>
     <div class="ai"><button class="vis" data-vis="d1" style="--c:var(--c2)" aria-label="f′ ein- oder ausblenden"></button><span class="aval">f′(x) = <span id="ad1"></span></span></div>
     <div class="ai"><button class="vis" data-vis="d2" style="--c:var(--c3)" aria-label="f″ ein- oder ausblenden"></button><span class="aval">f″(x) = <span id="ad2"></span></span></div>
     <div class="ai"><button class="vis" data-vis="tan" style="--c:var(--o)" aria-label="Tangente ein- oder ausblenden"></button><span class="aval" id="atan"></span></div>
@@ -344,8 +611,9 @@ function viewTools(){
    </div>
    <div class="plotWrap" id="pw"><canvas id="pcv"></canvas><div class="zoomBtns"><button id="zin" aria-label="Hineinzoomen">+</button><button id="zout" aria-label="Herauszoomen">−</button><button id="zhome" aria-label="Ansicht anpassen" title="Ansicht anpassen">⌂</button></div><div class="info" id="pinfo">ziehen = verschieben</div></div>
   </div>
-  <p class="ggHint">Die orangen Punkte (Tangente) und violetten Punkte (Sekante) kannst du direkt im Graphen ziehen. Mausrad oder zwei Finger: zoomen.</p>
+  <p class="ggHint">Die orangen Punkte (Tangente) und violetten Punkte (Sekante) kannst du direkt im Graphen ziehen. Mausrad oder zwei Finger: zoomen. Eine eigene Zeile antippen = bearbeiten, × = löschen, ↑ = letzte Eingabe.</p>
  </div>
+ <details class="card ggSheet"><summary>📋 GeoGebra-Befehle für die SA: Du suchst … → Tipp ein … → Lies ab …</summary>${ggSheetHTML('page')}</details>
  <div class="card"><div class="subtabs" id="ctabs">${['Rechner',"f′(a)",'Gleichung lösen','Wertetabelle'].map((t,i)=>`<button data-ct="${i}" class="${i?'':'on'}">${t}</button>`).join('')}</div><div id="cbody"></div></div></div></div></section>`);
  initPlot();calcTab(0);$$('[data-ct]',view).forEach(b=>b.onclick=()=>{$$('[data-ct]',view).forEach(x=>x.classList.toggle('on',x===b));calcTab(+b.dataset.ct)})}
 function compileF(s){const ex=normExpr(s);const node=math.parse(ex);const c=node.compile();const f=x=>{try{const v=c.evaluate({x,e:Math.E,pi:Math.PI});return typeof v==='number'?v:NaN}catch(e){return NaN}};let d1=null,d2=null,t1='',t2='';
@@ -388,6 +656,7 @@ function initPlot(){const cv=$('#pcv'),pw=$('#pw'),ctx2=cv.getContext('2d');let 
    $('#atan').innerHTML=`t: ${lin(k,d)}<small>A = (${fmt(x,2)} | ${fmt(y,3)}), Steigung f′(${fmt(x,2)}) = ${fmt(k,4)}, Winkel ${fmt(Math.atan(k)*180/Math.PI,1)}°</small>`}else $('#atan').innerHTML='Tangente t';
   if(P.show.sec&&P.sa!==P.sb){const a=P.sa,b=P.sb,fa=F.f(a),fb=F.f(b),k=(fb-fa)/(b-a);c.strokeStyle=col('--v');c.lineWidth=2;c.setLineDash([8,5]);c.beginPath();c.moveTo(0,Y(fa+k*(P.x0-a)));c.lineTo(W,Y(fa+k*(P.x1-a)));c.stroke();c.setLineDash([]);dot(a,fa,col('--v'),6.5);dot(b,fb,col('--v'),6.5);lbl('B',X(a)+8,Y(fa)+18,col('--v'));lbl('C',X(b)+8,Y(fb)+18,col('--v'));
    $('#asec').innerHTML=`s: ${lin(k,fa-k*a)}<small>Δf/Δx = ${fmt(k,4)} in [${fmt(Math.min(a,b),2)}; ${fmt(Math.max(a,b),2)}], absolute Änderung ${fmt(fb-fa,4)}</small>`}else $('#asec').innerHTML='Sekante s';
+  try{ggDraw({c,X,Y,W,H,curve,dot,lbl,nameAt,col})}catch(e){console.warn(e)}
   const items=[];if(P.show.f){roots(F.f,P.x0,P.x1).forEach(x=>items.push(['N',x,0,'Nullstelle']));
   roots(F.d1,P.x0,P.x1).forEach(x=>{const v=F.d2(x);items.push([v<0?'H':v>0?'T':'S',x,F.f(x),v<0?'Hochpunkt':v>0?'Tiefpunkt':'Sattelpunkt'])});
   roots(F.d2,P.x0,P.x1).forEach(x=>items.push(['W',x,F.f(x),'Wendepunkt']))}
@@ -417,7 +686,7 @@ function initPlot(){const cv=$('#pcv'),pw=$('#pw'),ctx2=cv.getContext('2d');let 
  const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(ptrs.size===1)last=[...ptrs.values()][0];if(!ptrs.size){drag=null;cv.style.cursor='grab'}sliders()};cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
  cv.addEventListener('pointerleave',()=>{hover=null;draw()});
  $('#pgg').onclick=async()=>{try{await navigator.clipboard.writeText('f(x)='+normExpr(P.expr));$('#pggok').textContent='Kopiert. In GeoGebra einfügen, dann z. B. Extremum(f) eingeben.'}catch(e){$('#pggok').textContent='f(x)='+normExpr(P.expr)}};
- sliders();fit()}
+ sliders();fit();ggInit(draw)}
 let ans=0,deg=store.get('deg',false);const hist=[];
 try{math.import({sinD:x=>Math.sin(x*Math.PI/180),cosD:x=>Math.cos(x*Math.PI/180),tanD:x=>Math.tan(x*Math.PI/180),asinD:x=>Math.asin(x)*180/Math.PI,acosD:x=>Math.acos(x)*180/Math.PI,atanD:x=>Math.atan(x)*180/Math.PI,ln:x=>Math.log(x)},{override:true})}catch(e){}
 function calcPrep(s){s=normExpr(s).replace(/\bAns\b/gi,'ans').replace(/\blog\(/g,'log10(').replace(/π/g,'pi');if(deg)s=s.replace(/\b(a?(?:sin|cos|tan))\(/g,'$1D(');return s}
@@ -442,14 +711,15 @@ const SPARK='<svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="
 const askBtn=(attr,title)=>`<button class="askBtn" ${attr} title="${title}" aria-label="${title}">${SPARK}<span>Frag den Bot</span></button>`;
 const stepHTML=(s,i)=>`<div class="step" data-si="${i}">${s}<button class="askStep" data-askstep title="Mathe-Bot erklärt dir diesen Schritt" aria-label="Mathe-Bot erklärt dir diesen Schritt">${SPARK}</button></div>`;
 const QUICK={
- allg:['🧱 Bei Null anfangen|Ich verstehe das nicht, fang bei Null an','🟢 Leichte Aufgabe|Gib mir eine ganz leichte Übungsaufgabe','📘 Beispiel zu Extrempunkten|Gib mir ein Beispiel zu Extrempunkten','∑ Formeln|Zeig mir die Formelsammlung','🃏 Lernkarte|Frag mich eine Lernkarte ab','🧮 Ableiten|leite 0,3x^4-4,5x^3+15x^2 ab','🎯 SA-Stoff|Was kommt zur Schularbeit?'],
+ allg:['🧱 Bei Null anfangen|Ich verstehe das nicht, fang bei Null an','🟢 Leichte Aufgabe|Gib mir eine ganz leichte Übungsaufgabe','📘 Beispiel zu Extrempunkten|Gib mir ein Beispiel zu Extrempunkten','∑ Formeln|Zeig mir die Formelsammlung','🖥️ GeoGebra-Befehle|Welche GeoGebra-Befehle brauche ich für die SA?','🃏 Lernkarte|Frag mich eine Lernkarte ab','🧮 Ableiten|leite 0,3x^4-4,5x^3+15x^2 ab','🎯 SA-Stoff|Was kommt zur Schularbeit?'],
  task:['💡 Erster Tipp|Gib mir einen Tipp','🪜 Ganze Lösung|Zeig mir die ganze Lösung','🔄 Neues Beispiel|Gib mir eine ähnliche Aufgabe','📚 Was muss ich können?|Was muss ich dafür können?'],
  chapter:['📝 Zusammenfassung|Fass das Kapitel zusammen','🔢 Beispiel mit Zahlen|Gib mir ein Beispiel mit Zahlen','🎯 Wie kommt das zur SA?|Wie kommt das bei der SA vor?','❓ Prüfungsfrage|Stell mir eine Prüfungsfrage dazu'],
- part:['💡 Erster Tipp|Gib mir nur einen Tipp, nicht die Lösung','🚀 Wie fange ich an?|Wie fange ich hier an?','🧭 Was muss ich machen?|Was muss ich da genau machen?','🪜 Schritt für Schritt|Erklär mir die Lösung Schritt für Schritt','🧱 Bei Null anfangen|Ich verstehe das nicht, fang bei Null an','❓ Warum so?|Warum rechnet man das so?','✍️ Antwortsatz|Wie schreibe ich den Antwortsatz?','🔄 Neues Beispiel|Gib mir eine ähnliche Aufgabe','✅ Ergebnis prüfen|Prüf meinen Rechenweg'],
+ part:['💡 Erster Tipp|Gib mir nur einen Tipp, nicht die Lösung','🚀 Wie fange ich an?|Wie fange ich hier an?','🧭 Was muss ich machen?|Was muss ich da genau machen?','🪜 Schritt für Schritt|Erklär mir die Lösung Schritt für Schritt','🧱 Bei Null anfangen|Ich verstehe das nicht, fang bei Null an','❓ Warum so?|Warum rechnet man das so?','✍️ Antwortsatz|Wie schreibe ich den Antwortsatz?','🖥️ In GeoGebra?|Was muss ich hier in GeoGebra eingeben?','🔄 Neues Beispiel|Gib mir eine ähnliche Aufgabe','✅ Ergebnis prüfen|Prüf meinen Rechenweg'],
  step:['🤔 Einfacher erklären|Erklär mir diesen Schritt noch einfacher','🔢 Woher kommt die Zahl?|Woher kommt diese Zahl?','➡️ Nächster Schritt|Was ist der nächste Schritt?','✅ Ergebnis prüfen|Prüf meinen Rechenweg'],
  box:['🤔 Einfacher erklären|Erklär mir das einfacher','🔢 Beispiel mit Zahlen|Gib mir ein Beispiel mit Zahlen','🎯 Wie kommt das zur SA?|Wie kommt das bei der SA vor?','❓ Prüfungsfrage|Stell mir eine Prüfungsfrage dazu'],
  card:['🤔 Genauer erklären|Erklär mir diese Karte genauer','🔢 Beispiel dazu|Gib mir ein Beispiel dazu','🧠 Merkhilfe|Hast du eine Merkhilfe?','❓ Ähnliche Frage|Frag mich etwas Ähnliches ab'],
  sel:['🤔 Erklär mir das|Erklär mir das','🔢 Beispiel dazu|Gib mir ein Beispiel dazu','🎯 Wie kommt das zur SA?|Wie kommt das bei der SA vor?'],
+ gg:['📋 Alle Befehle|Welche GeoGebra-Befehle brauche ich für die SA?','⛰️ Hoch-/Tiefpunkte|Wie finde ich Hoch- und Tiefpunkte in GeoGebra?','📈 Tangente|Wie mache ich die Tangente bei x = 3 in GeoGebra?','➗ Mittlere Änderungsrate|Wie rechne ich die mittlere Änderungsrate in [1; 5] mit GeoGebra?','🎯 Nullstellen|Wie finde ich Nullstellen in GeoGebra?','⤴️ Wo steigt f?|Wie finde ich in GeoGebra heraus, wo f steigt?'],
  train:['💡 Erster Tipp|Gib mir nur einen Tipp','🚀 Wie fange ich an?|Wie fange ich hier an?','🪜 Schritt für Schritt|Erklär mir die Lösung Schritt für Schritt','🔄 Neues Beispiel|Gib mir eine ähnliche Aufgabe','✅ Ergebnis prüfen|Prüf meinen Rechenweg']};
 function partCtx(t,p,i){const head=t.exam?`Probeschularbeit ${t.exam}, Aufgabe ${t.num}`:`Aufgabe ${tNum(t)}`;
  return{label:`${head}${p.l?' '+p.l+')':''}`,text:`${head} – ${t.t}. Angabe: ${strip(fixMath(t.q||''))} | Teilaufgabe ${p.l||''}: ${strip(p.q||'')} | Musterlösung (nur zum Erklären, nicht sofort verraten, wenn nach einem Tipp gefragt wird): ${p.steps.map((s,k)=>`(${k+1}) ${strip(s)}`).join(' ')}`}}
@@ -666,7 +936,7 @@ const FORMELN=R2`<div class="fs"><section><h4>Änderungsmaße</h4><p>absolute Ä
 <section><h4>Kurvendiskussion</h4><p>Extremstellen: \(f'(x)=0\), dann \(f''<0\) → Hochpunkt, \(f''>0\) → Tiefpunkt</p><p>Wendestelle: \(f''(x)=0\)</p><p>y-Wert immer aus \(f\) (nicht aus \(f'\))</p><p>\(f'>0\): steigend · \(f'<0\): fallend · \(f''>0\): positiv gekrümmt ☺ · \(f''<0\): negativ gekrümmt ☹</p></section>
 <section><h4>Tangente</h4><p>\(y=k\cdot x+d\) mit \(k=f'(x_0)\), Punkt \(P(x_0\,|\,f(x_0))\) einsetzen → \(d\)</p></section>
 <section><h4>Lösungsformel</h4><p>\(ax^2+bx+c=0\Rightarrow x_{1,2}=\frac{-b\pm\sqrt{b^2-4ac}}{2a}\)</p></section></div>`;
-function openForm(){const d=$('#formDlg');if(!d)return;if(!d.dataset.ok){$('#formBody').innerHTML=fixMath(FORMELN);typeset($('#formBody'));d.dataset.ok=1}d.showModal()}
+function openForm(){const d=$('#formDlg');if(!d)return;if(!d.dataset.ok){$('#formBody').innerHTML=fixMath(FORMELN)+ggSheetHTML('form');typeset($('#formBody'));d.dataset.ok=1}d.showModal()}
 /* --- Freitext verstehen: Normalisieren, Tippfehler, Synonyme --- */
 const asc=s=>String(s).toLowerCase().replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
 const VOCAB=('ableitung ableitungen ableiten leite erste zweite dritte extrempunkt extrempunkte extremstelle extremstellen hochpunkt hochpunkte tiefpunkt tiefpunkte wendepunkt wendepunkte wendestelle nullstelle nullstellen monotonie monoton steigend fallend krümmung gekrümmt linksgekrümmt rechtsgekrümmt tangente tangenten sekante differenzenquotient differentialquotient änderungsrate änderungsmaß änderung momentane momentan mittlere absolute relative prozentuelle geschwindigkeit beschleunigung bremsweg interpretieren interpretiere interpretation sachzusammenhang antwortsatz aufgabe aufgaben beispiel beispiele schularbeit probeschularbeit lernkarte lernkarten übungsaufgabe übung training taschenrechner plotter grenzwert potenzregel summenregel faktorregel konstante funktion funktionen funktionswert steigung steigungswinkel maximum minimum maximal minimal kurvendiskussion intervall einheit einheiten erklär erkläre erklären bedeutet bedeutung unterschied unterschiede berechne berechnen rechne ausrechnen theorie kapitel lösung lösungen lösungsweg schritt schritte wertetabelle gleichung quadratisch lösungsformel polynomfunktion polynom sattelpunkt stillstand zeitpunkt intervall durchschnittlich global lokale lokal technologie geogebra herausheben differenzieren eselsbrücke merkhilfe krümmungsverhalten momentangeschwindigkeit durchschnittsgeschwindigkeit').split(' ');
@@ -770,6 +1040,7 @@ function botAnswer(q){q=normQ(q);const low=q;
  if(/^(hallo|hi|hey|servus|grüß|guten)/.test(low)&&low.length<25)return '<p>Hallo! 👋 Wobei kann ich helfen? Du kannst mich zu jeder Aufgabe, zur Theorie oder zum Rechnen fragen.</p>'+exampleBtns();
  if(/^(danke|merci|thx|super|cool|ok)/.test(low)&&low.length<25)return '<p>Gern! Viel Erfolg bei der Schularbeit am 10. Dezember. 💪</p>';
  if(/leicht|einfach|anfänger/.test(low)&&/aufgabe|beispiel|übung/.test(low)&&ctx.ref&&!grabFn(q)){const r=ctx.ref,t=r.t||r.task,p=r.part||(r.cur?{q:r.cur.q,steps:r.cur.steps||[]}:null);const bk=bTopic(p?strip(p.q||'')+' '+(t?t.t:''):'',t?t.t+' '+(t.parts||[]).map(x=>strip(x.q||'')).join(' '):'',r.box||'',r.ch?r.ch.t:'');if(bk)return `<p>Gern! Erst ganz leicht, dann wird's schrittweise schwerer. 🙂</p>`+easyHTML(bk,true)}
+ if(GG_ASK.test(low)&&!/wo (ist|finde)|gibt es (hier )?(ein|einen)? ?(geogebra|plotter)|kann man .*einbetten/.test(low))return ggBot(q,low);
  const c=ctxAnswer(q,low);if(c)return c;
  // Einheiten
  let m=low.match(new RegExp("("+NUMRE+")\\s*m\\/s\\s*(?:in|zu|=)?\\s*km\\/h"));if(m)return `<p>\\(${fmt(num(m[1]))}\\ \\text{m/s}\\cdot3{,}6=${fmt(num(m[1])*3.6,4)}\\ \\text{km/h}\\)</p>`;
@@ -824,7 +1095,7 @@ function send(text){text=String(text||'').trim();if(!text||busy)return;const m=$
  setTimeout(()=>{const t=$('#typing');if(t)t.remove();busy=null;addBot(h)},RM.matches?0:380)}
 function openTask(id){const t=findT(id);if(!t)return;closeBot();let target='#aufgaben';if(t.exam){EX.g=t.exam==='Gruppe A'?'A':'B';store.set('exG',EX.g);target='#probe'}else if(filt!=='alle'){filt='alle';store.set('filt',filt)}
  if(location.hash===target)route();else location.hash=target;setTimeout(()=>{const d=document.querySelector(`details.task[data-id="${CSS.escape(id)}"]`);if(d){d.open=true;d.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'})}},650)}
-$('#msgs').addEventListener('click',e=>{const b=e.target.closest('[data-beasy],[data-bzero],[data-bq],[data-bopen],[data-bmode],[data-bcard],[data-bplot],[data-bform],a[href^="#"]');if(!b)return;if(b.dataset.bform!==undefined)return openForm();if(b.dataset.beasy)return addBot(easyHTML(b.dataset.beasy,true));if(b.dataset.bzero)return addBot(baseHTML(b.dataset.bzero,true));
+$('#msgs').addEventListener('click',e=>{const b=e.target.closest('[data-bgg],[data-beasy],[data-bzero],[data-bq],[data-bopen],[data-bmode],[data-bcard],[data-bplot],[data-bform],a[href^="#"]');if(!b)return;if(b.dataset.bform!==undefined)return openForm();if(b.dataset.bgg)return ggSend(b.dataset.bgg.split('||'));if(b.dataset.beasy)return addBot(easyHTML(b.dataset.beasy,true));if(b.dataset.bzero)return addBot(baseHTML(b.dataset.bzero,true));
  if(b.matches('a[href^="#"]')){closeBot();return}
  if(b.dataset.bq)return send(b.dataset.bq);if(b.dataset.bopen)return openTask(b.dataset.bopen);
  if(b.dataset.bmode)return addBot(similar(b.dataset.bmode));if(b.dataset.bcard!==undefined)return addBot(cardQuiz(b.dataset.bcard||null));

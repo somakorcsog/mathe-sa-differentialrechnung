@@ -8,7 +8,8 @@ Interaktive Lernseite für die Mathe-Schularbeit (Differentialrechnung, 4. Jahrg
 - **Bei Null anfangen:** jedes Thema ohne Vorwissen erklärt, mit kleinen Zahlen und leichten Einstiegsaufgaben
 - **Buchaufgaben** mit Lösungsweg Schritt für Schritt, Ergebnis-Check und „Sanftem Einstieg“
 - **Probe-SA** Gruppe A und B (mit Timer, Punkten und Auswertung)
-- **Theorie**, **Lernkarten**, **Zufallstraining**, **Taschenrechner & Plotter**, **Formelsammlung**
+- **Theorie**, **Lernkarten**, **Zufallstraining**, **Taschenrechner**, **Formelsammlung**
+- **Plotter im GeoGebra-Stil:** Eingabezeile mit echten GeoGebra-Befehlen (Extremum, Nullstelle, Wendepunkt, Tangente, Schnittpunkt, Ableitung, Integral, Löse, Max/Min …), Befehlsvorschlägen und Spickzettel; der Mathe-Bot übersetzt SA-Fragen in den passenden Befehl und trägt ihn auf Wunsch direkt ein
 - **Mathe-Bot:** läuft komplett im Browser, ohne KI-Dienst, ohne Login und ohne API-Key
 
 ## Lokal starten
