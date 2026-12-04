@@ -22,6 +22,9 @@ Interaktive Lernseite für die Mathe-Schularbeit (Differentialrechnung, 4. Jahrg
   - fragt bei sehr kurzen oder vagen Nachrichten nach und bietet 2–4 Auswahlknöpfe an
   - GeoGebra-Hilfe bei Fehlern, abweichenden Ergebnissen und für die SA, dazu Selbst-Check, Merkzettel und Checkliste
   - erklärt auf „Was kannst du?“, wobei er hilft
+  - Wissensdatenbank in `bot-wissen.js`: Warum/Wann/Wie erkenne ich/Was wenn, Fehler-Checks, Rechenbeispiele, Dialekt- und Tippfehler-Erkennung (neue Einträge einfach in `BW_KB` ergänzen)
+  - prüft eigene Ableitungen („f(x)=x^3 f′(x)=3x^2 stimmt das?“), löst Gleichungen mit Lösungsweg, Schnittpunkte, Krümmung, globale Extremwerte, mittlere Änderungsrate aus zwei Werten, Musterbeispiele zum Vorrechnen
+  - „Wie mache ich weiter?“, Stoffübersicht, Folgefragen zum aktuellen Thema (Beispiel, Graph, Formel, kürzer, Fehler, Eselsbrücke …)
   - **rät nicht:** Bei Fragen ohne Bezug zu Mathe oder Lernen sagt er ehrlich, dass er es noch nicht weiß (und die Frage wird anonym gesammelt)
   - versteht Rückfragen („und warum?“, „noch einfacher“, „wie in GeoGebra?“), formuliert Antwortsätze mit Einheiten, rechnet Weg-Zeit-Aufgaben und einfache Rechnungen
   - Übungsaufgaben in drei Stufen (🟢 leicht, 🟡 mittel, 🔴 schwer) zum direkten Ausfüllen und Prüfen

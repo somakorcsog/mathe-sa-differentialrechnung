@@ -6,3 +6,6 @@ _verify.js
 Thumbs.db
 node_modules/
 _botq.json
+_old/
+_regq.json
+_reg_*.json

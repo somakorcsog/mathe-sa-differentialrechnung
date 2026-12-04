@@ -914,7 +914,7 @@ function fTex(n,v){try{const node=typeof n==='string'?math.parse(normExpr(n)):n,
 function simp(node){try{return math.simplify(node)}catch(e){return node}}
 function cleanFn(s){return String(s).replace(/²/g,'^2').replace(/³/g,'^3').replace(/⁴/g,'^4').replace(/−/g,'-').replace(/\s+hoch\s+/gi,'^').replace(/\s/g,'').replace(/[,.;:!?]+$/,'')}
 function grabFn(s){let src=String(s).replace(/−/g,'-').replace(/²/g,'^2').replace(/³/g,'^3').replace(/\s+hoch\s+/gi,'^');const m=src.match(/[a-z]\s*\(\s*[xt]\s*\)\s*=\s*(.+)/i);if(m)src=m[1].replace(/\s+(?!(?:sin|cos|tan|sqrt|exp|ln|log|pi)\b)[a-zäöüß]{3,}.*$/i,'');
- src=src.replace(/\b(?!(?:sqrt|sin|cos|tan|exp|ln|log|pi)\b)[a-zäöüß]{2,}\b/gi,' ');
+ src=src.replace(/\b(?!(?:sqrt|sin|cos|tan|exp|ln|log|pi)\b)[a-zäöüß]{2,}\b/gi,';');
  const runs=(src.match(/[-+*/^().,\dxt√\s]+/g)||[]).map(r=>r.trim().replace(/^[,.;]+|[,.;]+$/g,'').trim()).filter(r=>/[xt]/.test(r)&&r.length>=2&&/[\d^√]|[xt]\s*[-+*/]|[-+*/]\s*[xt]/.test(r));
  if(!runs.length)return null;let f=runs.sort((a,b)=>b.length-a.length)[0];const v=/x/.test(f)?'x':'t';if(v==='t')f=f.replace(/t/g,'x');f=cleanFn(f).replace(/(\d),(\d)/g,'$1.$2');try{compileF(f);return{f,v}}catch(e){return null}}
 function splitTerms(e){const out=[];let d=0,cur='';for(let i=0;i<e.length;i++){const ch=e[i];if(ch==='(')d++;if(ch===')')d--;if(d===0&&(ch==='+'||ch==='-')&&i>0&&!/[\^*/(eE]/.test(e[i-1])){out.push(cur);cur=ch==='-'?'-':''}else cur+=ch}out.push(cur);return out.map(x=>x.trim()).filter(x=>x&&x!=='+')}
@@ -940,6 +940,15 @@ function ansFn(q,low,g){const f=g.f,F=compileF(f),T=g.v==='t',fx=`${T?'s(t)':'f(
   return `<p><b>Tangente</b> an \\(${fx}\\) an der Stelle \\(x_0=${fmt(x0)}\\):</p><ol><li>Ableitung: \\(f'(x)=${fTex(math.derivative(math.parse(normExpr(f)),'x'))}\\)</li><li>Steigung: \\(k=f'(${fmt(x0)})=${fmt(k,4)}\\)</li><li>Berührpunkt: \\(f(${fmt(x0)})=${fmt(y,4)}\\Rightarrow P${pt(x0,y)}\\)</li><li>\\(${fmt(y,4)}=${fmt(k,4)}\\cdot${fmt(x0)}+d\\Rightarrow d=${fmt(d,4)}\\)</li></ol><p><b>\\(t:\\ y=${fmt(k,4)}x${d<0?'-':'+'}${fmt(Math.abs(d),4)}\\)</b></p>`+fnBtns(f)}
  if(iv&&/mittler|differenzenquot|sekante|durchschnitt|im mittel|änderungsrate|absolut|relativ/.test(low)){const [a,b]=iv,fa=F.f(a),fb=F.f(b);
   return `<p>\\(${fx}\\) im Intervall \\([${fmt(a)};${fmt(b)}]\\):</p><ul><li>\\(f(${fmt(a)})=${fmt(fa,4)}\\), \\(f(${fmt(b)})=${fmt(fb,4)}\\)</li><li><b>absolute Änderung:</b> \\(f(${fmt(b)})-f(${fmt(a)})=${fmt(fb-fa,4)}\\)</li><li><b>mittlere Änderungsrate:</b> \\(\\frac{${fmt(fb,4)}-${fa<0?'('+fmt(fa,4)+')':fmt(fa,4)}}{${fmt(b)}-${a<0?'('+fmt(a)+')':fmt(a)}}=${fmt((fb-fa)/(b-a),4)}\\)</li>${Math.abs(fa)>1e-12?`<li><b>relative Änderung:</b> \\(\\frac{${fmt(fb-fa,4)}}{${fmt(fa,4)}}\\approx${fmt((fb-fa)/fa*100,2)}\\,\\%\\)</li>`:''}</ul><p>Satz: „Im Intervall von ${fmt(a)} bis ${fmt(b)} ${(fb-fa)>=0?'nimmt':'sinkt'} f <b>im Mittel</b> um ${fmt(Math.abs((fb-fa)/(b-a)),4)} pro Einheit ${(fb-fa)>=0?'zu':''}.“</p>`}
+ if(iv&&(/global|absolut\w* (max|min)|größte[rn]? (wert|funktionswert)|kleinste[rn]? (wert|funktionswert)|randwert|am größten|am kleinsten|höchste[rn]? wert|niedrigste/.test(low)||/maxim|minim|hoch|tief|extrem/.test(low)&&/intervall|\[/.test(low))){
+  const [a,b]=iv,A=analyze(f),inner=A.ex.filter(e=>e.x>a+1e-9&&e.x<b-1e-9);
+  const cand=[...inner.map(e=>({x:e.x,lab:e.k==='H'?'Hochpunkt':e.k==='T'?'Tiefpunkt':'Sattelpunkt'})),{x:a,lab:'linker Rand'},{x:b,lab:'rechter Rand'}].map(c=>({...c,y:F.f(c.x)}));
+  const mx=cand.reduce((p,c)=>c.y>p.y?c:p),mn=cand.reduce((p,c)=>c.y<p.y?c:p);LASTF=g;
+  return `<p><b>Größter und kleinster Wert</b> von \\(${fx}\\) im Intervall \\([${fmt(a)};${fmt(b)}]\\):</p><ol><li>Extremstellen im Intervall (\\(${fn}'(${V})=0\\)): ${inner.length?inner.map(e=>`\\(${V}\\approx${fmt(e.x,3)}\\)`).join(', '):'keine'}</li><li>Alle Kandidaten in \\(${fn}\\) einsetzen, <b>auch die Ränder</b>:</li></ol><div class="tw"><table class="mt"><tr><th>Stelle</th><th>\\(${V}\\)</th><th>\\(${fn}(${V})\\)</th></tr>${cand.map(c=>`<tr><td>${c.lab}</td><td>${fmt(c.x,3)}</td><td>${fmt(c.y,4)}</td></tr>`).join('')}</table></div><p><b>Größter Wert (globales Maximum):</b> \\(${fn}(${fmt(mx.x,3)})\\approx${fmt(mx.y,4)}\\), ${mx.lab}<br><b>Kleinster Wert (globales Minimum):</b> \\(${fn}(${fmt(mn.x,3)})\\approx${fmt(mn.y,4)}\\), ${mn.lab}</p><p><small>GeoGebra: <code class="ggc">Extremum(${fn}, ${fmt(a)}, ${fmt(b)})</code>, die Randwerte trotzdem selbst prüfen.</small></p>`+fnBtns(f)}
+ if(/krümm|gekrümmt|linkskurve|rechtskurve|konvex|konkav/.test(low)){const A=analyze(f),d2=math.derivative(math.derivative(math.parse(normExpr(f)),'x'),'x'),ws=A.w.map(w=>w.x).sort((p,q)=>p-q),pts=[-Infinity,...ws,Infinity];
+  let h=`<p><b>Krümmung</b> von \\(${fx}\\):</p><ol><li>Zweite Ableitung: \\(${fn}''(${V})=${fTex(d2,V)}\\)</li><li>\\(${fn}''(${V})=0\\): ${ws.length?ws.map(x=>`\\(${V}\\approx${fmt(x,3)}\\)`).join(', '):'keine Lösung, die Krümmung wechselt nie'}</li><li>In jedem Bereich eine Testzahl in \\(${fn}''\\) einsetzen:</li></ol><ul>`;
+  for(let i=0;i<pts.length-1;i++){const p=pts[i],r=pts[i+1],m=!isFinite(p)&&!isFinite(r)?0:!isFinite(p)?r-1:!isFinite(r)?p+1:(p+r)/2,s=F.d2(m);h+=`<li>\\(${!isFinite(p)?'(-\\infty':'['+fmt(p,3)};${!isFinite(r)?'\\infty)':fmt(r,3)+']'}\\): \\(${fn}''(${fmt(m,2)})=${fmt(s,3)}\\) ${s>1e-12?'&gt; 0 → <b>Linkskurve ☺</b> (positiv gekrümmt)':s<-1e-12?'&lt; 0 → <b>Rechtskurve ☹</b> (negativ gekrümmt)':'= 0'}</li>`}
+  LASTF=g;return h+'</ul>'+(ws.length?`<p><small>Wo die Krümmung wechselt, liegt ein Wendepunkt.</small></p>`:'')+fnBtns(f)}
  if(/extrem|hoch|tief|maxim|minim|kurvendiskussion|untersuch/.test(low)){const A=analyze(f);const d1=math.derivative(math.parse(normExpr(f)),'x'),d2=math.derivative(d1,'x');let h=`<p><b>Extrempunkte</b> von \\(${fx}\\):</p><ol><li>\\(f'(x)=${fTex(d1)}\\), \\(f''(x)=${fTex(d2)}\\)</li><li>\\(f'(x)=0\\) lösen: ${A.ex.length?A.ex.map((e,i)=>`\\(x_${i+1}=${fmt(e.x,4)}\\)`).join(', '):'keine Lösung, also keine Extremstellen'}</li>`;
   if(A.ex.length)h+=`<li>In \\(f''\\) einsetzen: ${A.ex.map(e=>`\\(f''(${fmt(e.x,3)})=${fmt(e.v,3)}${e.k==='H'?'<0':e.k==='T'?'>0':'=0'}\\)`).join('; ')}</li><li>y-Werte aus \\(f\\): ${A.ex.map(e=>`<b>${e.k==='H'?'Hochpunkt':e.k==='T'?'Tiefpunkt':'Sattelpunkt'} \\(${e.k}${pt(e.x,e.y)}\\)</b>`).join(', ')}</li>`;
   h+='</ol>';if(/kurvendiskussion|untersuch/.test(low))h+=`<p><b>Wendepunkt:</b> ${A.w.length?A.w.map(w=>`\\(W${pt(w.x,w.y)}\\)`).join(', '):'keiner'}<br><b>Nullstellen:</b> ${A.n.length?A.n.map(x=>`\\(${fmt(x,4)}\\)`).join('; '):'keine'}</p>`;return h+fnBtns(f)}
@@ -1463,7 +1472,7 @@ const FUP=[
  [/ist (das|der|die|es|dieses thema) (wichtig|relevant|prüfungsrelevant)|kommt (das|der|die|es|dieses thema) (sicher |wirklich )?(zur|in der|bei der|in die) (sa|schularbeit)|muss ich das (wirklich )?(können|lernen|wissen)|brauche ich das (wirklich )?(für die (sa|schularbeit))/,(q,low)=>{const k=tkOf(low);if(!k||!IMP[k])return sAns('Was genau kommt, wissen nur eure Lehrkräfte. Laut Stoff sind diese Themen am wichtigsten:',PRIO.slice(0,4),'',['Welche Themen gibt es?']);return `<p><b>${esc(tLab(k))}</b>: ${IMP[k]}.</p><p><small>Ehrlich gesagt: Was genau kommt, wissen nur eure Lehrkräfte. Das ist meine Einschätzung nach dem Stoff und der Probe-SA.</small></p><div class="bRow"><button data-bq="${esc('Gib mir eine mittlere Übungsaufgabe zu '+tLab(k))}">🟡 Gleich üben</button><button data-bq="Welche Themen gibt es?">🗺️ Alle Themen</button></div>`}],
  [/wie lange (brauche|dauert|lerne|brauch)|wie viel zeit (brauche|soll ich|kostet)|in wie viel(en)? (minuten|stunden|tagen)|wie schnell (kann|lerne) ich/,(q,low)=>{if(/sa|schularbeit/.test(low)&&/dauert|geht/.test(low))return null;const k=tkOf(low);return sAns(`Grobe Schätzung${k&&tLab(k)!==k?' für <b>'+esc(tLab(k))+'</b>':''}: <b>30–45 Minuten</b> pro Thema, wenn du bei Null startest. Wer schon Grundlagen hat, braucht oft nur 15–20 Minuten.`,['10 Min.: Idee verstehen (Bei Null anfangen)','15 Min.: 2–3 Übungsaufgaben','5 Min.: eine Buchaufgabe ohne Hilfe als Check'],'Das ist nur ein Richtwert, jeder lernt anders schnell. Lieber kurz und täglich als einmal lang.',[])}],
  [/kürzer|in (einem|1|zwei|2) s[aä]tz|kurz gesagt|zusammengefasst|tl;?dr|auf den punkt|ganz kurz|kurze version|nur das wichtigste/,(q,low)=>{const k=tkOf(low),B=BASE[k];if(!B)return noTopic('Ich sag\'s dir ganz kurz.');const R=ROAD[k];return `<p><b>${esc(tLab(k))} kurz:</b> ${B.why}</p>${R&&R.d?`<p><small>Deuten: ${R.d}</small></p>`:''}`}],
- [/(häufigste|typische|größte|klassische|beliebteste)n? fehler|was (kann|könnte) (da|man|dabei) (falsch|schief) ?(machen|gehen|laufen)?|fehlerquelle|wo (passieren|machen) (die meisten|viele) fehler|fallen? (dabei|da|hier|bei)/,(q,low)=>{const k=tkOf(low);if(!k||!FALLEN[k])return null;return trapHTML(k)}],
+ [/(häufigste|typische|größte|klassische|beliebteste)n? fehler|was (kann|könnte) (da|man|dabei) (falsch|schief) ?(machen|gehen|laufen)?|fehlerquelle|wo (passieren|machen) (die meisten|viele) fehler|fallen? (dabei|da|hier|bei)/,(q,low)=>{const e=topicOf(low);if(!(e&&e!=='sa')&&!/dabei|\bda\b|hier|davon|dazu/.test(low))return null;const k=tkOf(low);if(!k||!FALLEN[k])return null;return trapHTML(k)}],
  [/wie (merke|merk) ich (mir )?(das|es|die|den)|eselsbrücke|merksatz|merkhilfe|trick zum merken|wie kann ich (mir )?(das|es) merken|wie behalte ich (das|es)/,(q,low)=>{const k=tkOf(low);if(!k||!KB[k])return noTopic('Ich geb dir eine Merkhilfe.');return kbHTML(k,'tip')+(BASE[k]?`<div class="zeroEx"><b>Bild zum Merken:</b> ${BASE[k].mini}</div>`:'')}],
  [/(buch)?aufgaben? (dazu|davon|zu dem thema|zum thema|zu diesem thema)|(zeig|gib) (mir )?(eine |ein paar )?(passende )?(buch)?aufgaben? (dazu|aus dem buch)|aus dem buch dazu|passende (buch)?aufgabe/,(q,low)=>{const k=tkOf(low);if(!k)return noTopic('Ich such dir passende Buchaufgaben.');return tasksFor(k)||`<p>Zu ${esc(tLab(k))} hab ich keine eigene Buchaufgabe gefunden, aber Übungsaufgaben:</p><div class="bRow"><button data-bq="${esc('Gib mir eine mittlere Übungsaufgabe zu '+tLab(k))}">🟡 Übungsaufgabe</button></div>`}],
  [/gegenteil|umgekehrt|andersrum|anders herum|im gegensatz dazu|gegenstück/,(q,low)=>{const k=tkOf(low);return k&&OPP[k]?`<p>${OPP[k]}</p>`:null}],
@@ -1530,13 +1539,85 @@ function vagueAnswer(q,low){const w=low.replace(/[?!.]/g,'').trim().split(' ').f
   if(ctx&&ctx.ref)return null;
   if(MEM.k&&BASE[MEM.k]){const nm=BASE[MEM.k].t||MEM.k;return `<p>Kein Problem, wir machen das Schritt für Schritt. 🙂 Geht's noch um <b>${esc(nm)}</b>?</p><div class="bRow"><button data-bq="${esc('Wie fange ich bei '+nm+' an? Erster Schritt')}">🚀 Ja, erster Schritt</button><button data-bq="${esc('Erklär mir '+nm+' ganz einfach')}">🧱 Ja, ganz einfach</button><button data-bq="Ich verstehe das nicht, fang bei Null an">🔄 Anderes Thema</button></div>`}
   return sAns('Ich helfe dir gern weiter, ich weiß nur noch nicht, <b>wobei</b>. 🙂 Was davon passt?',[],'',['Ich verstehe das nicht, fang bei Null an','Was soll ich heute lernen?',['p','<a class="btn" href="#aufgaben">📘 Aufgabe öffnen und ✷ tippen</a>']])}
- if(w.length>3||(ctx&&ctx.ref))return null;
+ if(w.length>2||(ctx&&ctx.ref))return null;
  const kurv=/kurvendiskussion/.test(low);const k=kurv?'extrem':topicOf(low);if(!k||!VLAB[k]&&!kurv)return null;
  const name=kurv?'Kurvendiskussion':VLAB[k],B=BASE[bKey(k)||k];
  const core=B?B.why:(KB[k]&&KB[k].tip)||'';
  if(!kurv&&BASE[bKey(k)||k])MEM.k=bKey(k)||k;const own=LASTF&&LASTF.f?`<button data-bq="${esc((kurv?'Kurvendiskussion von f(x)=':'Leite f(x)=')+LASTF.f+(kurv?'':' ab'))}">✏️ Mit meiner Funktion</button>`:'';
  return `<p><b>${name}</b>${core?`: ${core}`:''}</p><p>Was brauchst du genau?</p><div class="bRow"><button data-bq="${esc('Wie fange ich bei '+name+' an? Erster Schritt')}">🚀 Erster Schritt</button><button data-bq="${esc('Erklär mir '+name+' ganz einfach')}">🧱 Einfach erklärt</button><button data-bq="${esc('Wie mache ich '+name+' in GeoGebra?')}">🖥️ In GeoGebra</button><button data-bq="${esc('Gib mir eine leichte Übungsaufgabe zu '+name)}">🟢 Üben</button>${own}</div>`}
 
+// ===== Ausbau: Vorverarbeitung, Ableitung prüfen, Werte, Gleichungen, Musterbeispiele, Wissensdatenbank =====
+// Ähnlichkeit zweier Wörter (Tippfehler, inkl. vertauschter Buchstaben)
+function osa(a,b){const d=[];for(let i=0;i<=a.length;i++)d[i]=[i];for(let j=0;j<=b.length;j++)d[0][j]=j;
+ for(let i=1;i<=a.length;i++)for(let j=1;j<=b.length;j++){const c=a[i-1]===b[j-1]?0:1;d[i][j]=Math.min(d[i-1][j]+1,d[i][j-1]+1,d[i-1][j-1]+c);if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])d[i][j]=Math.min(d[i][j],d[i-2][j-2]+1)}return d[a.length][b.length]}
+const BW_COREA=typeof BW_CORE!=='undefined'?BW_CORE.map(asc):[];
+// Jede Frage zuerst vereinheitlichen: Rechenwörter, Dialekt, Tippfehler
+function preNorm(q){if(typeof BW_SLANG==='undefined')return q;let s=String(q);
+ for(const [r,t] of BW_MATHW)s=s.replace(r,t);
+ for(const [r,t] of BW_SLANG)s=s.replace(r,t);
+ s=s.replace(/[A-Za-zÄÖÜäöüß]{5,}/g,w=>{const lw=w.toLowerCase();if(BW_TYPO[lw])return BW_TYPO[lw];if(lw.length<6)return w;const x=asc(lw);if(VA.includes(x)||KEEP.has(x))return w;
+  const max=x.length>=8?2:1;let best=-1,bd=max+1;for(let i=0;i<BW_COREA.length;i++){const c=BW_COREA[i];if(c[0]!==x[0]||Math.abs(c.length-x.length)>max)continue;const d=osa(x,c);if(d<bd){bd=d;best=i}}return best>=0?BW_CORE[best]:w});
+ return s.replace(/\s{2,}/g,' ').trim()}
+// Eigene Ableitung prüfen: "f(x)=x^3 f'(x)=3x^2 stimmt das?" / "meine Ableitung von … ist …"
+function derivCheck(q,low){
+ if(!/stimmt|richtig|korrekt|passt|check|prüf|kontrollier|oder\s*\??$|\?\s*$|ist das|meine ableitung|hab(e)? .{0,20}(raus|abgeleitet)|bekomme|kommt raus/.test(low))return null;
+ const s=q.replace(/−/g,'-').replace(/[′’´`]/g,"'");let A=null,B=null,m;
+ if((m=s.match(/\b([fsgk])\s*\(\s*([xt])\s*\)\s*=\s*(.+?)\s*(?:,|;|\bund\b|\s)\s*\1\s*'\s*\(\s*\2\s*\)\s*=\s*(.+)$/i))){A=m[3];B=m[4]}
+ else if((m=s.match(/ableitung\s+(?:von|zu|für)\s+(?:[fs]\s*\(\s*[xt]\s*\)\s*=\s*)?(.+?)\s+(?:ist|lautet|wäre|=|ergibt|gibt)\s+(?:bei mir\s+)?(.+)$/i))){A=m[1];B=m[2]}
+ else if((m=s.match(/^(?:[fs]\s*\(\s*[xt]\s*\)\s*=\s*)?(.+?)\s+abgeleitet\s+(?:ist|=|gibt|ergibt|wäre)\s+(.+)$/i))){A=m[1];B=m[2]}
+ else if((m=s.match(/^(?:[fs]\s*\(\s*[xt]\s*\)\s*=\s*)?([^=]+?)\s*(?:->|→|=>)\s*([^=]+)$/i))&&/[xt]/.test(m[1])){A=m[1];B=m[2]}
+ if(!A||!B)return null;
+ const cl=e=>e.replace(/\s+(stimmt|richtig|korrekt|passt|ist das|oder|check|bitte|prüf|kommt|hab|habe)\b.*$/i,'').replace(/[?!.]+\s*$/,'').trim();
+ const ga=grabFn('f(x)='+cl(A));if(!ga)return null;
+ let Bc=cleanFn(cl(B).replace(/\bt\b|(?<=\d)t/g,'x').replace(/t(?=\^)/g,'x')).replace(/(\d),(\d)/g,'$1.$2'),G;
+ try{G=compileF(Bc).f}catch(e){try{G=compileF(Bc+'+0*x').f}catch(e2){return null}}
+ const F=compileF(ga.f),xs=[-2.3,-1.1,0.4,1.3,2.7],ok=xs.every(x=>Math.abs(F.d1(x)-G(x))<1e-6*(1+Math.abs(F.d1(x))));
+ const V=ga.v==='t'?'t':'x',fn=ga.v==='t'?'s':'f',d1=math.derivative(math.parse(normExpr(ga.f)),'x'),st=derivSteps(ga.f,ga.v);LASTF=ga;store.set('lastF',ga);
+ if(ok)return `<p>✅ <b>Stimmt!</b> \\(${fn}'(${V})=${fTex(d1,V)}\\) ist richtig. 💪</p><details><summary>Rechenweg ansehen</summary>${st.h}</details><div class="bRow"><button data-bq="Gib mir eine mittlere Übungsaufgabe zu Ableiten">🟡 Nächste Aufgabe</button></div>`;
+ const diffs=xs.map(x=>G(x)-F.d1(x)),hints=[];
+ if(diffs.every(d=>Math.abs(d-diffs[0])<1e-6))hints.push(`Bis auf die Zahl ${fmt(diffs[0],3)} stimmt es: Hast du eine <b>Konstante</b> stehen gelassen oder ein x¹ falsch abgeleitet? Zahlen ohne x fallen weg.`);
+ if(xs.every(x=>Math.abs(G(x)-x*F.d1(x))<1e-6*(1+Math.abs(x*F.d1(x)))))hints.push('Die Hochzahl wurde nicht um 1 verringert: Nach vorne holen <b>und</b> minus 1.');
+ if(xs.every(x=>Math.abs(G(x)+F.d1(x))<1e-6*(1+Math.abs(F.d1(x)))))hints.push('Das Vorzeichen ist genau umgedreht: Prüf die Minus-Zeichen.');
+ if(xs.every(x=>Math.abs(G(x)-F.f(x))<1e-6*(1+Math.abs(F.f(x)))))hints.push('Das ist noch die ursprüngliche Funktion, sie wurde gar nicht abgeleitet.');
+ const xc=[2,1,3,-1,0.5].find(x=>Math.abs(G(x)-F.d1(x))>1e-6)??2;return `<p>❌ <b>Noch nicht ganz.</b> Zum Vergleich bei ${V} = ${fmt(xc)}: deine Ableitung gibt ${fmt(G(xc),4)}, richtig wäre ${fmt(F.d1(xc),4)}.</p>${hints.length?`<ul class="sList">${hints.map(h=>`<li>💡 ${h}</li>`).join('')}</ul>`:'<p>💡 Geh jeden Summanden einzeln durch: Hochzahl nach vorne, Hochzahl minus 1, Zahl davor mal nehmen.</p>'}<details><summary>Richtigen Rechenweg ansehen</summary>${st.h}</details>`}
+// Mittlere Änderungsrate aus zwei Werten: "f(1)=3 und f(4)=9"
+function dqValues(q,low){if(/['′]/.test(q))return null;const re=/\b([a-z])\s*\(\s*(-?\d+(?:[.,]\d+)?)\s*\)\s*=\s*(-?\d+(?:[.,]\d+)?)/gi,pts=[];let m;while((m=re.exec(q)))pts.push([num(m[2]),num(m[3]),m[1]]);
+ if(pts.length!==2)return null;let [[x1,y1,n],[x2,y2]]=pts;if(x1===x2)return null;if(x1>x2){[x1,y1,x2,y2]=[x2,y2,x1,y1]}const d=y2-y1,r=d/(x2-x1),up=d>=0;
+ return `<p>Gegeben: \\(${n}(${fmt(x1)})=${fmt(y1)}\\) und \\(${n}(${fmt(x2)})=${fmt(y2)}\\)</p><ol><li><b>Absolute Änderung:</b> \\(${fmt(y2)}-${y1<0?'('+fmt(y1)+')':fmt(y1)}=${fmt(d,4)}\\)</li><li><b>Mittlere Änderungsrate:</b> \\(\\frac{${fmt(d,4)}}{${fmt(x2)}-${x1<0?'('+fmt(x1)+')':fmt(x1)}}=\\frac{${fmt(d,4)}}{${fmt(x2-x1,4)}}\\approx${fmt(r,4)}\\)</li>${y1!==0?`<li><b>Relative Änderung:</b> \\(\\frac{${fmt(d,4)}}{${fmt(y1)}}\\approx${fmt(d/y1,4)}=${fmt(d/y1*100,2)}\\,\\%\\)</li>`:''}</ol><div class="bQ">„Zwischen ${fmt(x1)} und ${fmt(x2)} ${up?'steigt':'sinkt'} der Wert im Mittel um ${fmt(Math.abs(r),2)} pro Einheit.“</div><p><small>Setz im Satz noch die echten Einheiten ein (z. B. „°C pro Stunde“).</small></p>`}
+// Gleichungen lösen mit Lösungsweg
+const bwPolyTex=(a,b,c)=>{const t=[];const add=(k,s)=>{if(Math.abs(k)<1e-12)return;const sg=k<0?'-':(t.length?'+':''),ab=Math.abs(k);t.push(sg+(s&&Math.abs(ab-1)<1e-12?'':fmt(ab,4))+s)};add(a,'x^2');add(b,'x');add(c,'');return t.length?t.join(''):'0'};
+function eqSolve(q,low){const s0=q.replace(/^\s*(löse|lös|berechne|rechne|solve)\s*(die gleichung)?\s*:?\s*/i,'').replace(/−/g,'-').replace(/\s*[?!.]+\s*$/,'').trim();
+ if(/[a-wyzäöü]{2,}/i.test(s0.replace(/sqrt/g,''))||/\b[a-z]\s*\(\s*[xt]\s*\)\s*=/i.test(s0))return null;const parts=s0.split('=');if(parts.length!==2||!/x/.test(s0)||!parts[1].trim()||/^\s*x\s*$/.test(parts[0])&&/^[\d.,\s-]+$/.test(parts[1]))return null;
+ let L,R;try{L=compileF(cleanFn(parts[0]).replace(/(\d),(\d)/g,'$1.$2')+'+0*x').f;R=compileF(cleanFn(parts[1]).replace(/(\d),(\d)/g,'$1.$2')+'+0*x').f}catch(e){return null}
+ const p=x=>L(x)-R(x),c=p(0),a=(p(1)+p(-1))/2-c,b=(p(1)-p(-1))/2,quad=[2,-3,0.5,5].every(x=>Math.abs(p(x)-(a*x*x+b*x+c))<1e-7*(1+Math.abs(p(x))));
+ if(!quad)return null;const eq=`\\(${bwPolyTex(a,b,c)}=0\\)`,gg=`<p><small>GeoGebra: <code class="ggc">Löse(${esc(s0.replace(/\s+/g,''))})</code></small></p>`;let h=`<p>Alles auf eine Seite: ${eq}</p>`;
+ if(Math.abs(a)<1e-12){if(Math.abs(b)<1e-12)return `<p>${eq}: Hier kommt kein x mehr vor, also ${Math.abs(c)<1e-12?'gilt die Gleichung immer':'gibt es <b>keine Lösung</b>'}.</p>`;return h+`<ol><li>\\(${fmt(b,4)}x=${fmt(-c,4)}\\)</li><li>durch \\(${fmt(b,4)}\\) teilen: <b>\\(x=${fmt(-c/b,4)}\\)</b></li></ol>`+gg}
+ if(Math.abs(b)<1e-12){const r=-c/a;h+=`<p><b>Typ ax² + c = 0 → umformen:</b></p><ol><li>\\(x^2=${fmt(r,4)}\\)</li>`;return h+(r<0?`<li>Ein Quadrat kann nicht negativ sein → <b>keine Lösung</b>.</li></ol>`:r===0?`<li><b>x = 0</b></li></ol>`:`<li>Wurzel ziehen, plus und minus: <b>\\(x_{1,2}=\\pm${fmt(Math.sqrt(r),4)}\\)</b></li></ol>`)+gg}
+ if(Math.abs(c)<1e-12){return h+`<p><b>Typ ax² + bx = 0 → x herausheben:</b></p><ol><li>\\(x\\cdot(${bwPolyTex(0,a,b)})=0\\)</li><li>Ein Produkt ist 0, wenn ein Faktor 0 ist: <b>\\(x_1=0\\)</b> oder \\(${fmt(a,4)}x+${fmt(b,4)}=0\\Rightarrow\\) <b>\\(x_2=${fmt(-b/a,4)}\\)</b></li></ol>`+gg}
+ const D=b*b-4*a*c;h+=`<p><b>Typ ax² + bx + c = 0 → Lösungsformel</b> mit a = ${fmt(a,4)}, b = ${fmt(b,4)}, c = ${fmt(c,4)}:</p><ol><li>\\(x_{1,2}=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}\\)</li><li>Unter der Wurzel: \\(${fmt(b,4)}^2-4\\cdot${fmt(a,4)}\\cdot${c<0?'('+fmt(c,4)+')':fmt(c,4)}=${fmt(D,4)}\\)</li>`;
+ if(D<-1e-12)return h+`<li>Negativ unter der Wurzel → <b>keine reelle Lösung</b>.</li></ol>`+gg;
+ if(Math.abs(D)<1e-12)return h+`<li>Wurzel ist 0 → nur eine (doppelte) Lösung: <b>\\(x=${fmt(-b/(2*a),4)}\\)</b></li></ol>`+gg;
+ const x1=(-b-Math.sqrt(D))/(2*a),x2=(-b+Math.sqrt(D))/(2*a),lo=Math.min(x1,x2),hi=Math.max(x1,x2);
+ return h+`<li>\\(\\sqrt{${fmt(D,4)}}\\approx${fmt(Math.sqrt(D),4)}\\)</li><li><b>\\(x_1\\approx${fmt(lo,4)}\\)</b>, <b>\\(x_2\\approx${fmt(hi,4)}\\)</b></li><li>Probe: \\(x_1\\) einsetzen ergibt \\(\\approx${fmt(p(lo),3)}\\) ✔</li></ol>`+gg}
+// Schnittpunkt zweier Funktionen: "schnittpunkt von x^2 und 2x"
+function cutAnswer(q,low){const m=q.replace(/−/g,'-').match(/schnitt\w*\s+(?:von|zwischen|der funktionen)?\s*(?:[fg]\(x\)\s*=\s*)?(.+?)\s+(?:und|mit)\s+(?:[fg]\(x\)\s*=\s*)?(.+?)\s*\??$/i);if(!m)return null;
+ const A=grabFn('f(x)='+m[1]),B=grabFn('f(x)='+m[2].replace(/^(?:der )?(?:x-?achse)$/i,'0'))||(/^0$|x-?achse/i.test(m[2])?{f:'0'}:null);if(!A||!B)return null;
+ const r=eqSolve(A.f+'='+B.f,'');if(!r)return null;const FA=compileF(A.f).f,xs=roots(x=>FA(x)-compileF(B.f+'+0*x').f(x),-100,100,40000);
+ return `<p><b>Schnittpunkt</b> von \\(f(x)=${fTex(A.f)}\\) und \\(g(x)=${fTex(B.f)}\\): gleichsetzen \\(f(x)=g(x)\\)</p>${r}${xs.length?`<p><b>Schnittpunkte:</b> ${xs.map(x=>`\\(S${pt(x,FA(x))}\\)`).join(', ')} <small>(y-Wert: x in f einsetzen)</small></p>`:''}<p><small>GeoGebra: <code class="ggc">Schneide(f, g)</code></small></p>`}
+// Musterbeispiel vorrechnen
+const MUSTERQ=/(rechne|zeig|mach)\w* (mir |uns )?(bitte |mal )?(ein(e|en)? |das |die |eine ganze |ein ganzes |ein komplettes |ein vollständiges |eine komplette |eine vollständige )?(muster|beispiel|aufgabe|rechnung|durchrechnung|kurvendiskussion|lösung)?\w* ?(zu|für|mit|von|über)?.{0,40} vor\b|musterlösung|musterbeispiel|beispielrechnung|komplett(es|e)? durchrechn|vollständige (rechnung|lösung|durchrechnung)|rechne (mir )?(alles|das ganze|es|das) vor|vorrechnen/;
+function musterAnswer(low){if(typeof BW_MUSTER==='undefined')return null;const kurv=/kurvendiskussion/.test(low),k=kurv?'extrem':tkOf(low);
+ const mq=kurv?'Kurvendiskussion von f(x)=x^3-6x^2+9x+1':BW_MUSTER[k];if(!mq)return noTopic('Ich rechne dir ein Musterbeispiel vor.');
+ let h='';try{h=botAnswer1(mq)}catch(e){return null}if(BASE[k])MEM.k=k;
+ return `<p>📝 <b>Musterbeispiel${k&&tLab(k)!==k?' zu '+esc(tLab(k)):''}</b>, rechne am besten auf Papier mit:</p><div class="bQ"><small>Angabe: ${esc(mq)}</small></div>${h}<p class="nextStep">👉 Jetzt du: Ändere eine Zahl in der Angabe und schick sie mir, dann rechne ich zur Kontrolle mit.</p>`}
+// Wissensdatenbank (bot-wissen.js) durchsuchen
+function wissenAnswer(low){if(typeof BW_KB==='undefined')return null;for(const e of BW_KB){if(!e.re.test(low))continue;const h=typeof e.a==='function'?e.a(low):e.a;if(!h)continue;if(e.topic&&BASE[e.topic])MEM.k=e.topic;return h}return null}
+// "Welche Fragen kann ich zu … stellen?"
+const BW_CATL={warum:'🤔 Warum?',wann:'⏱️ Wann / welcher Weg?',erkennen:'🔍 Wie erkenne ich …?',waswenn:'❓ Was, wenn …?',check:'✅ Fehler-Check',lernen:'💡 Verstehen'};
+function faqAnswer(low){if(typeof BW_KB==='undefined')return null;const e0=topicOf(low),k=e0&&e0!=='sa'?(bKey(e0)||e0):(MEM.k||null);
+ const list=k?BW_KB.filter(e=>e.topic===k):BW_KB;if(!list.length)return null;const by={};list.forEach(e=>{(by[e.cat]=by[e.cat]||[]).push(e)});
+ return `<p>${k?`Das kannst du mich zu <b>${esc(tLab(k))}</b> fragen`:'Ein paar Fragen, die du mir stellen kannst'} (einfach antippen):</p>${Object.entries(by).map(([c,es])=>`<p style="margin:6px 0 2px"><b>${BW_CATL[c]||c}</b></p><div class="bRow" style="margin-top:2px">${es.slice(0,k?8:3).map(e=>`<button data-bq="${esc(e.ex)}">${esc(e.ex)}</button>`).join('')}</div>`).join('')}<p><small>Du kannst auch einfach in deinen eigenen Worten fragen.</small></p>`}
+const FAQQ=/(welche|was für|was kann ich für) fragen (kann|darf|könnte) ich (dir )?.{0,30}(stellen|fragen)|welche fragen (gibt es|kannst du beantworten)|was kann ich dich (noch )?(zu|über|zum) .{2,30} fragen|fragen zu (dem|diesem|dem thema|diesem thema)|häufige fragen|\bfaq\b|beispielfragen/;
 function extraAnswer(q0){const q=String(q0).trim(),low=q.toLowerCase().replace(/\s+/g,' ').replace(/[′’]/g,"'");
  // Wirtschaft mit eigener Funktion: wirklich rechnen
  const g=grabFn(q);
@@ -1546,7 +1627,13 @@ function extraAnswer(q0){const q=String(q0).trim(),low=q.toLowerCase().replace(/
   if(/kehre/.test(low)){const r=roots(F.d2,0,10000,20000);if(!r.length)return `<p>\\(${L}''(x)=0\\) hat für \\(x\\ge0\\) keine Lösung, also gibt es keine Kostenkehre.</p>`;const xw=r[0];return `<p><b>Kostenkehre</b> von \\(${L}(x)=${fTex(g.f)}\\):</p><p>\\(${L}''(x)=${fTex(F.t2.replace(/−/g,'-').replace(/·/g,'*').replace(/,/g,'.'))}=0\\Rightarrow x\\approx${fmt(xw,3)}\\) ${ME}</p><p>Bis etwa ${fmt(xw,2)} ${ME} steigen die Kosten immer langsamer, danach immer schneller.</p><p><small>GeoGebra: <code class="ggc">Wendepunkt(${L})</code></small></p>`}
   if(/max/.test(low)&&L!=='K'){const r=roots(F.d1,0,10000,20000).filter(x=>F.d2(x)<0);if(r.length){const x=r[0];return `<p><b>${nm} maximal</b> für \\(${L}(x)=${fTex(g.f)}\\):</p><p>\\(${L}'(x)=0\\Rightarrow x\\approx${fmt(x,3)}\\), \\(${L}''(${fmt(x,3)})<0\\) → Hochpunkt.</p><p>Maximaler ${nm}: \\(${L}(${fmt(x,3)})\\approx${fmt(F.f(x),2)}\\) ${GE}</p><p><small>GeoGebra: <code class="ggc">Extremum(${L}, 0, 1000)</code></small></p>`}}
   if(am){const a=+am[1],v=F.d1(a);LASTF=g;store.set('lastF',g);return `<p><b>Grenz${L==='K'?'kosten':L==='G'?'gewinn':'erlös'}</b> bei ${fmt(a)} ${ME}:</p><p>\\(${L}'(x)=${fTex(F.t1.replace(/−/g,'-').replace(/·/g,'*').replace(/,/g,'.'))}\\)</p><p>\\(${L}'(${fmt(a)})=${fmt(v,4)}\\)</p><div class="bQ">„Bei ${fmt(a)} ${ME} ${L==='K'?(v>=0?'steigen die Kosten':'sinken die Kosten'):(v>=0?'steigt der ':'sinkt der ')+(L==='K'?'':nm)} momentan um ${fmt(Math.abs(v),2)} ${GE} pro ${ME}.“</div>${wayList([['GeoGebra',`<code class="ggc">${L}'(${fmt(a)})</code>`],['Näherung',`\\(${L}(${fmt(a+1)})-${L}(${fmt(a)})\\approx${fmt(F.f(a+1)-F.f(a),2)}\\) ${GE}: ${L==='K'?'so viel kostet ungefähr das nächste Stück':'ungefähr die Änderung für das nächste Stück'}.`]])}`}}
+ {let r=null;try{r=derivCheck(q,low)||dqValues(q,low)||eqSolve(q,low)||cutAnswer(q,low)}catch(e){r=null}if(r)return r}
+ if(/was (ist|bedeutet|heißt) x\s*\^\s*(0|1)\b/.test(low)){const r=wissenAnswer('x hoch 0');if(r)return r}
+ if(g&&/geschwindigkeit|beschleunigung|stillstand|krümm/.test(low)){try{return botAnswer1(q)}catch(e){}}
  if(g)return null;
+ if(MUSTERQ.test(low)){const r=musterAnswer(low);if(r)return r}
+ {const r=wissenAnswer(low);if(r)return r}
+ if(FAQQ.test(low)){const r=faqAnswer(low);if(r)return r}
  for(const [re,fn] of FUP){if(re.test(low)){const h=fn(q,low);if(h)return h}}
  for(const [re,fn] of XKB2){if(re.test(low)){const h=fn(q,low);if(h)return h}}
  if(PLANQ.test(low))return null;
@@ -1568,9 +1655,9 @@ function reportQ(q){try{if(!FEEDBACK_URL||sentQ.size>=15)return;const t=String(q
  const zeit=new Date().toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const body=`Frage: ${t}\nDatum/Zeit: ${zeit}\nSeite: ${location.hash||'#start'}\nBezug: ${(ctx&&ctx.label)||'-'}`;
  fetch(FEEDBACK_URL+'?title='+encodeURIComponent('Mathe-Bot: unbeantwortete Frage')+'&tags=question',{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})}catch(e){}}
-function botAnswer(q0){const lv=lvAnswer(q0);if(lv)return lv;
+function botAnswer(q0){const qRaw=q0;try{q0=preNorm(q0)}catch(e){}const lv=lvAnswer(q0);if(lv)return lv;
  if(!(EX.run||EX.self||(ST.on&&location.hash==='#aufgaben'))){let xa=null;try{xa=extraAnswer(q0)}catch(e){console.warn(e)}if(xa){MEM.lastH=xa;return xa}let cv=null;try{cv=convAnswer(q0)}catch(e){console.warn(e)}if(cv){if(!/hier nochmal/.test(cv))MEM.lastH=cv;return cv}}
- let h=botAnswer1(q0);if(/nicht ganz verstanden|nicht ganz sicher, was du meinst/.test(h)){const f=/nicht ganz verstanden/.test(h)&&fuzzyKB(q0);if(f)h=f;if(FEEDBACK_URL){reportQ(q0);h+='<p class="botNote"><small>📝 Ich hab mir deine Frage anonym notiert, damit ich das bald lerne.</small></p>'}}
+ let h=botAnswer1(q0);if(/nicht ganz verstanden|nicht ganz sicher, was du meinst/.test(h)){const f=/nicht ganz verstanden/.test(h)&&fuzzyKB(q0);if(f)h=f;if(FEEDBACK_URL){reportQ(qRaw);h+='<p class="botNote"><small>📝 Ich hab mir deine Frage anonym notiert, damit ich das bald lerne.</small></p>'}}
  try{const lw=String(q0).toLowerCase();const tk=topicOf(lw);let bk=tk&&bKey(tk);if(!bk){const gt=ggBotTopic(lw);if(gt&&(BASE[gt]||ROAD[gt]))bk=gt}if(bk)MEM.k=bk;else if(!MEM.k){const c=trapCtxKey();if(c)MEM.k=c}if(!/nicht ganz verstanden/.test(h))MEM.lastH=h}catch(e){}return h+trapAuto(q0,h)}
 function botAnswer1(q){q=normQ(q);const low=q;
  if(EX.self||(ST.on&&location.hash==='#aufgaben'))return '<p>Der <b>Selbsttest läuft</b>. 🙈 Jetzt helfe ich bewusst nicht, damit du siehst, was du schon alleine kannst. Gib ab (bzw. beende den Selbsttest), dann gehen wir jeden Fehler gemeinsam durch.</p>';
