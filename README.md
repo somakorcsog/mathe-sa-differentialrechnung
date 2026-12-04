@@ -13,6 +13,9 @@ Interaktive Lernseite für die Mathe-Schularbeit (Differentialrechnung, 4. Jahrg
 - **Plotter im GeoGebra-Stil:** Eingabezeile mit echten GeoGebra-Befehlen (Extremum, Nullstelle, Wendepunkt, Tangente, Schnittpunkt, Ableitung, Integral, Löse, Max/Min …), Befehlsvorschlägen und Spickzettel; f′(x), f″(x), x₀ der Tangente und a, b der Sekante lassen sich selbst eintippen, eine eigene Ableitung wird sofort geprüft; der Mathe-Bot übersetzt SA-Fragen in den passenden Befehl und trägt ihn auf Wunsch direkt ein
 - **Mathe-Bot:** läuft komplett im Browser, ohne KI-Dienst, ohne Login und ohne API-Key
   - „Frag den Bot“ bei Aufgabe, Theorie-Kasten, Lernkarte oder Training: Der Bot weiß sofort, wo du bist, zeigt die Angabe und gibt einen ersten Tipp ohne Lösung
+  - zeigt bei Rechenfragen mehrere Lösungswege (händisch, GeoGebra, Graph), weitere Wege eingeklappt
+  - kennt auch Kosten, Grenzkosten, Kostenkehre, Gewinn, Break-even, Stückkosten (rechnet mit eigener Funktion), Steigungswinkel, Nullstellen, Schnittpunkte
+  - hilft bei der Lernstrategie: Reihenfolge, Prioritäten, wenig Zeit, wenig Vorwissen, Motivation
   - versteht Rückfragen („und warum?“, „noch einfacher“, „wie in GeoGebra?“), formuliert Antwortsätze mit Einheiten, rechnet Weg-Zeit-Aufgaben und einfache Rechnungen
   - Übungsaufgaben in drei Stufen (🟢 leicht, 🟡 mittel, 🔴 schwer) zum direkten Ausfüllen und Prüfen
   - typische Fehler und Fallen (Vorzeichen, Runden, Einheiten, DEG/RAD, GeoGebra-Eingabe), passend zur Frage
