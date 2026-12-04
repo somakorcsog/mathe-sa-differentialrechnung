@@ -30,6 +30,13 @@ Neue Hilfen kommen nur dazu, wenn sie wirklich weiterhelfen, und dann ruhig:
 - pro Stelle **eine** klare Hilfe statt vieler gleichzeitig; Erklärungen kurz: was, warum, wie deuten
 - lieber eine Sache gut als vieles halb; vor jedem Update am Handy prüfen, ob es noch ruhig wirkt
 
+## Unbeantwortete Fragen
+Findet der Bot keine Antwort, kann er die Frage anonym weiterleiten, damit neue Antworten dazukommen (mit Zustimmung der Klasse).
+- gesendet werden nur: der Text der Frage, Datum und Uhrzeit, die Seite und der Bezug (z. B. "Aufgabe 1.14 a)"); kein Name, kein Konto
+- im Bot steht dazu ein kurzer grauer Hinweis
+- Versand über ein [Formspree](https://formspree.io)-Formular; in `app.js` steht nur dessen Adresse (`FEEDBACK_URL`), keine E-Mail-Adresse und kein Schlüssel
+- ist `FEEDBACK_URL` leer, wird nichts gesendet und kein Hinweis angezeigt
+
 ## Lokal starten
 Reine statische Seite, kein Build nötig:
 
