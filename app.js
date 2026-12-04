@@ -1602,7 +1602,7 @@ function eqSolve(q,low){const s0=q.replace(/^\s*(löse|lös|berechne|rechne|solv
 // Schnittpunkt zweier Funktionen: "schnittpunkt von x^2 und 2x"
 function cutAnswer(q,low){const m=q.replace(/−/g,'-').match(/schnitt\w*\s+(?:von|zwischen|der funktionen)?\s*(?:[fg]\(x\)\s*=\s*)?(.+?)\s+(?:und|mit)\s+(?:[fg]\(x\)\s*=\s*)?(.+?)\s*\??$/i);if(!m)return null;
  const A=grabFn('f(x)='+m[1]),B=grabFn('f(x)='+m[2].replace(/^(?:der )?(?:x-?achse)$/i,'0'))||(/^0$|x-?achse/i.test(m[2])?{f:'0'}:null);if(!A||!B)return null;
- const r=eqSolve(A.f+'='+B.f,'');if(!r)return null;const FA=compileF(A.f).f,xs=roots(x=>FA(x)-compileF(B.f+'+0*x').f(x),-100,100,40000);
+ const r=eqSolve(A.f+'='+B.f,'');if(!r)return null;const FA=compileF(A.f).f,FB=compileF(B.f+'+0*x').f,xs=roots(x=>FA(x)-FB(x),-100,100,40000);
  return `<p><b>Schnittpunkt</b> von \\(f(x)=${fTex(A.f)}\\) und \\(g(x)=${fTex(B.f)}\\): gleichsetzen \\(f(x)=g(x)\\)</p>${r}${xs.length?`<p><b>Schnittpunkte:</b> ${xs.map(x=>`\\(S${pt(x,FA(x))}\\)`).join(', ')} <small>(y-Wert: x in f einsetzen)</small></p>`:''}<p><small>GeoGebra: <code class="ggc">Schneide(f, g)</code></small></p>`}
 // Musterbeispiel vorrechnen
 const MUSTERQ=/(rechne|zeig|mach)\w* (mir |uns )?(bitte |mal )?(ein(e|en)? |das |die |eine ganze |ein ganzes |ein komplettes |ein vollständiges |eine komplette |eine vollständige )?(muster|beispiel|aufgabe|rechnung|durchrechnung|kurvendiskussion|lösung)?\w* ?(zu|für|mit|von|über)?.{0,40} vor\b|musterlösung|musterbeispiel|beispielrechnung|komplett(es|e)? durchrechn|vollständige (rechnung|lösung|durchrechnung)|rechne (mir )?(alles|das ganze|es|das) vor|vorrechnen/;
