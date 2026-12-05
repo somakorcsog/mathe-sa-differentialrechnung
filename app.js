@@ -74,7 +74,7 @@ const routes={start:viewStart,theorie:viewTheorie,aufgaben:viewAufgaben,probe:vi
 const RM=matchMedia('(prefers-reduced-motion: reduce)');
 function enterAnim(el){if(!el||RM.matches)return;el.classList.remove('enter');void el.offsetWidth;el.classList.add('enter')}
 function pop(el){if(!el||RM.matches||!el.animate)return;el.animate([{opacity:0,transform:'translateY(3px)'},{opacity:1,transform:'none'}],{duration:220,easing:'cubic-bezier(.2,.8,.2,1)'})}
-function route(){const h=location.hash.slice(1),r=routes[h]?h:'start';$$('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));
+function route(){const h=location.hash.slice(1),r=routes[h]?h:'start';$$('#tabs a').forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+r));{const on=document.querySelector('#tabs a.on'),nv=document.getElementById('tabs');if(on&&nv&&nv.scrollWidth>nv.clientWidth)nv.scrollTo({left:Math.max(0,on.offsetLeft-nv.clientWidth/2+on.offsetWidth/2),behavior:'smooth'})}
  if(window.MathJax&&MathJax.typesetClear)try{MathJax.typesetClear([view])}catch(e){}
  routes[r]();enterAnim(view);setCtx({start:'Startseite',theorie:'Theorie',aufgaben:'Buchaufgaben',probe:'Probeschularbeit',karten:'Lernkarten',training:'Training',werkzeuge:'Werkzeuge'}[r],'');window.scrollTo({top:0,behavior:'instant'});
  if(jumpTo){const id=jumpTo;jumpTo=null;const go=b=>{const el=document.getElementById(id);if(el)el.scrollIntoView({behavior:b})};Promise.race([view._mj||Promise.resolve(),new Promise(r=>setTimeout(r,2500))]).then(()=>{requestAnimationFrame(()=>go(RM.matches?'auto':'smooth'));setTimeout(()=>{const el=document.getElementById(id);if(el&&Math.abs(el.getBoundingClientRect().top-parseFloat(getComputedStyle(el).scrollMarginTop||0))>30)go('auto')},1400)})}}
@@ -1743,3 +1743,8 @@ if(location.hash&&location.hash!=='#start'){try{history.replaceState(null,'','#s
 route();
 }
 (function(){const hd=document.querySelector('header');if(!hd)return;const set=()=>document.documentElement.style.setProperty('--hdr',hd.getBoundingClientRect().height+'px');set();if(window.ResizeObserver)new ResizeObserver(set).observe(hd)})();
+
+// Handy-Menü: Schatten am Rand zeigt, dass man seitlich wischen kann
+(function(){const nv=document.getElementById('tabs');if(!nv)return;
+ const upd=()=>{const m=nv.scrollWidth-nv.clientWidth;nv.classList.toggle('fadeL',m>2&&nv.scrollLeft>4);nv.classList.toggle('fadeR',m>2&&nv.scrollLeft<m-4)};
+ nv.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);upd();setTimeout(upd,500)})();

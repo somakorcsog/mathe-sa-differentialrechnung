@@ -49,7 +49,7 @@ header.top{position:sticky;top:0;z-index:20;background:var(--bg);border-bottom:1
 .cd{margin-left:auto;font-size:14px;color:var(--soft);white-space:nowrap}.cd b{color:var(--g);font-size:16px}
 nav.tabs{display:flex;gap:4px;overflow-x:auto;scrollbar-width:none;padding-bottom:8px}
 nav.tabs a{flex:none;text-decoration:none;color:var(--ink);font-weight:600;font-size:15px;padding:8px 14px;border-radius:9px;min-height:40px;display:flex;align-items:center}
-nav.tabs a:hover{background:var(--tint)}nav.tabs a.on{background:var(--g);color:var(--gink)}
+nav.tabs.fadeR{mask-image:linear-gradient(90deg,#000 82%,transparent)}nav.tabs.fadeL{mask-image:linear-gradient(90deg,transparent,#000 18%)}nav.tabs.fadeL.fadeR{mask-image:linear-gradient(90deg,transparent,#000 18%,#000 82%,transparent)}nav.tabs a:hover{background:var(--tint)}nav.tabs a.on{background:var(--g);color:var(--gink)}
 /* Knöpfe & Eingaben */
 button,.btn{font:600 15px "Source Sans 3",sans-serif;min-height:44px;padding:8px 16px;border-radius:9px;border:1px solid var(--line);background:var(--paper);color:var(--ink);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;justify-content:center}
 button:hover,.btn:hover{border-color:var(--g)}
