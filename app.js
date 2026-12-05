@@ -5,7 +5,7 @@ const R=String.raw;
 const view=$('#view');
 /* ---------- Hilfen ---------- */
 const store={get(k,d){try{const v=localStorage.getItem('sa-diff-'+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem('sa-diff-'+k,JSON.stringify(v))}catch(e){}}};
-const fmt=(v,d=4)=>{if(!isFinite(v))return '–';let s=(+v.toFixed(d)).toString();if(Math.abs(v)<1e-10)s='0';return s.replace('-','−').replace('.',',')};
+const fmt=(v,d=4)=>{if(!isFinite(v))return '–';if(BW_FRAC&&Math.abs(v)>1e-10){const s0=String(+Math.abs(v).toFixed(6)),dp=(s0.split('.')[1]||'').length,fr=dp>2?fracOf(Math.abs(v)):null;if(fr&&fr[1]<=1000&&fr[0]<1000)return (v<0?'−':'')+String.fromCharCode(92)+'frac{'+fr[0]+'}{'+fr[1]+'}'+String.fromCharCode(92)+'approx '+(v<0?'−':'')+String(+Math.abs(v).toFixed(2)).replace('.',',')}let s=(+v.toFixed(d)).toString();if(Math.abs(v)<1e-10)s='0';return s.replace('-','−').replace('.',',')};
 const fixMath=h=>String(h).replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g,m=>m.replace(/(\d),(\d)/g,'$1{,}$2').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
 let mjQueue=[];
 function fitMath(el){if(!el||!el.querySelectorAll)return;el.querySelectorAll('mjx-container:not([display])').forEach(c=>{c.classList.remove('wide');const p=c.parentElement&&(c.parentElement.closest('p,li,div,td,th,dd,summary,section,details')||c.parentElement);if(p&&p.clientWidth&&c.getBoundingClientRect().width>p.clientWidth-4)c.classList.add('wide')})}
@@ -909,7 +909,7 @@ function polyCoef(g){const ok=v=>typeof v==='number'&&isFinite(v);for(let n=0;n<
   const M=xs.map((x,i)=>[...Array(n+1)].map((_,k)=>x**k).concat(ys[i]));for(let c=0;c<=n;c++){let p=c;for(let r=c+1;r<=n;r++)if(Math.abs(M[r][c])>Math.abs(M[p][c]))p=r;[M[c],M[p]]=[M[p],M[c]];for(let r=0;r<=n;r++)if(r!==c){const f=M[r][c]/M[c][c];for(let k=c;k<=n+1;k++)M[r][k]-=f*M[c][k]}}
   const co=M.map((r,i)=>r[n+1]/r[i]).map(v=>Math.abs(v)<1e-10?0:+v.toPrecision(10));const P=x=>co.reduce((s,c,k)=>s+c*x**k,0);
   if([0.37,1.91,-2.3,3.7].every(x=>{const v=g(x);return ok(v)&&Math.abs(P(x)-v)<=1e-7*Math.max(1,Math.abs(v))}))return co}return null}
-let BW_FRAC=false;
+var BW_FRAC=false;
 function fracOf(a){if(Number.isInteger(a))return null;for(let q=2;q<=2000;q++){const p=Math.round(a*q);if(Math.abs(a-p/q)<1e-9*Math.max(1,a))return[p,q]}return null}
 function pTex(co,v){v=v||'x';let s='';for(let k=co.length-1;k>=0;k--){const c=co[k];if(!c)continue;const a=Math.abs(c),fr=BW_FRAC?fracOf(a):null,num=fr?`\\frac{${fr[0]}}{${fr[1]}}`:String(+a.toPrecision(10)).replace('.','{,}');s+=(s?(c<0?'-':'+'):(c<0?'-':''))+(k&&a===1?'':num)+(k?(k===1?v:`${v}^{${k}}`):'')}return s||'0'}
 function fTex(n,v){try{const node=typeof n==='string'?math.parse(normExpr(n)):n,c=node.compile(),co=polyCoef(x=>{try{const r=c.evaluate({x});return typeof r==='number'?r:NaN}catch(e){return NaN}});if(co)return pTex(co,v);return tex(node)}catch(e){return tex(n)}}
@@ -1658,7 +1658,7 @@ function reportQ(q){try{if(!FEEDBACK_URL||sentQ.size>=15)return;const t=String(q
  const zeit=new Date().toLocaleString('de-AT',{timeZone:'Europe/Vienna',day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
  const body=`Frage: ${t}\nDatum/Zeit: ${zeit}\nSeite: ${location.hash||'#start'}\nBezug: ${(ctx&&ctx.label)||'-'}`;
  fetch(FEEDBACK_URL+'?title='+encodeURIComponent('Mathe-Bot: unbeantwortete Frage')+'&tags=question',{method:'POST',headers:{'Content-Type':'text/plain'},body,keepalive:true,credentials:'omit',referrerPolicy:'no-referrer'}).catch(()=>{})}catch(e){}}
-function botAnswer(q0){const qRaw=q0;BW_FRAC=/\d\s*\/\s*\d/.test(String(q0));try{q0=preNorm(q0)}catch(e){}const lv=lvAnswer(q0);if(lv)return lv;
+function botAnswer(q0){const qRaw=q0;BW_FRAC=/\d\s*\/\s*\d/.test(String(q0));setTimeout(()=>{BW_FRAC=false},0);try{q0=preNorm(q0)}catch(e){}const lv=lvAnswer(q0);if(lv)return lv;
  if(!(EX.run||EX.self||(ST.on&&location.hash==='#aufgaben'))){let xa=null;try{xa=extraAnswer(q0)}catch(e){console.warn(e)}if(xa){MEM.lastH=xa;return xa}let cv=null;try{cv=convAnswer(q0)}catch(e){console.warn(e)}if(cv){if(!/hier nochmal/.test(cv))MEM.lastH=cv;return cv}}
  let h=botAnswer1(q0);if(/nicht ganz verstanden|nicht ganz sicher, was du meinst/.test(h)){const f=/nicht ganz verstanden/.test(h)&&fuzzyKB(q0);if(f)h=f;if(FEEDBACK_URL){reportQ(qRaw);h+='<p class="botNote"><small>📝 Ich hab mir deine Frage anonym notiert, damit ich das bald lerne.</small></p>'}}
  try{const lw=String(q0).toLowerCase();const tk=topicOf(lw);let bk=tk&&bKey(tk);if(!bk){const gt=ggBotTopic(lw);if(gt&&(BASE[gt]||ROAD[gt]))bk=gt}if(bk)MEM.k=bk;else if(!MEM.k){const c=trapCtxKey();if(c)MEM.k=c}if(!/nicht ganz verstanden/.test(h))MEM.lastH=h}catch(e){}return h+trapAuto(q0,h)}
