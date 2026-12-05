@@ -9,7 +9,10 @@ const fmt=(v,d=4)=>{if(!isFinite(v))return '–';if(BW_FRAC&&Math.abs(v)>1e-10){
 const fixMath=h=>String(h).replace(/\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g,m=>m.replace(/(\d),(\d)/g,'$1{,}$2').replace(/</g,'&lt;').replace(/>/g,'&gt;'));
 let mjQueue=[];
 function fitMath(el){if(!el||!el.querySelectorAll)return;el.querySelectorAll('mjx-container:not([display])').forEach(c=>{c.classList.remove('wide');const p=c.parentElement&&(c.parentElement.closest('p,li,div,td,th,dd,summary,section,details')||c.parentElement);if(p&&p.clientWidth&&c.getBoundingClientRect().width>p.clientWidth-4)c.classList.add('wide')})}
-function typeset(el){if(window.MathJax&&MathJax.typesetPromise){return MathJax.typesetPromise([el]).then(()=>fitMath(el)).catch(()=>{})}else{mjQueue.push(el);return new Promise(r=>document.addEventListener('mj-ready',()=>setTimeout(r,400),{once:true}))}}
+const lazyJS={};function loadJS(src,o){if(lazyJS[src])return lazyJS[src];lazyJS[src]=new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.async=true;if(o){s.integrity=o;s.crossOrigin='anonymous'}s.onload=ok;s.onerror=()=>{delete lazyJS[src];no()};document.head.appendChild(s)});return lazyJS[src]}
+const loadMJ=()=>loadJS('https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js','sha384-KKWa9jJ1MZvssLeOoXG6FiOAZfAgmzsIIfw8BXwI9+kYm0lPCbC6yTQPBC00F1/L').catch(()=>{});
+const loadBW=()=>loadJS('bot-wissen.js').catch(()=>{});window.loadBW=loadBW;window.loadMJ=loadMJ;
+function typeset(el){if(el&&!(window.MathJax&&MathJax.typesetPromise)&&/\\[(\[]|\$/.test(el.innerHTML||''))loadMJ();if(window.MathJax&&MathJax.typesetPromise){return MathJax.typesetPromise([el]).then(()=>fitMath(el)).catch(()=>{})}else{mjQueue.push(el);return new Promise(r=>document.addEventListener('mj-ready',()=>setTimeout(r,400),{once:true}))}}
 let fitT;addEventListener('resize',()=>{clearTimeout(fitT);fitT=setTimeout(()=>fitMath(document.getElementById('view')),200)});
 document.addEventListener('mj-ready',()=>{const q=mjQueue;mjQueue=[];q.forEach(typeset)});
 const parseNum=s=>{s=String(s).trim().replace(/[−–—]/g,'-').replace(/^[^=≈]*[=≈]/,'').replace(/^\s*[≈~]/,'').replace(/€/g,'').replace(/\s*[a-zA-ZäöüÄÖÜ°%][a-zA-ZäöüÄÖÜ°%²³\/\s.]*$/,'').replace(/\s/g,'').replace(/,/g,'.');if(s==='')return NaN;try{const v=math.evaluate(s);return typeof v==='number'?v:NaN}catch(e){return NaN}};
@@ -267,7 +270,7 @@ function viewProbe(){const ex=EXAMS.find(e=>e.id===EX.g)||EXAMS[0];EX.g=ex.id;co
  render(`<section class="band"><div class="wrap">
  <h2>Probeschularbeit</h2><p class="lead" style="font-size:17px">Zwei Probeschularbeiten wie eine echte SA: sechs Aufgaben, je 40 Punkte, ungefähr 15 % Theorie. Die Beispiele habe ich selbst erstellt, nah an den Buchaufgaben. Erlaubt sind Taschenrechner und Formelheft.</p>
  <div class="filters" id="exGrp">${EXAMS.map(e=>`<button data-g="${e.id}" class="${e.id===ex.id?'on':''}">${esc(e.t)}</button>`).join('')}</div>
- <div class="exBar" id="exBar"><div class="exClock" id="exClock">${mmss(EX.left)}</div><div class="exInfo"><b id="exPts">0 / ${max} Punkte</b><span id="exGrade">–</span></div><div class="row"><button class="main" id="exStart">${EX.run?'Läuft …':'Als echte SA starten (50 min)'}</button><button id="exStop" ${EX.graded&&!EX.run&&!EX.self?'hidden':''}>${EX.run?'Abgeben':EX.self?'Abgeben &amp; auswerten':'Auswerten'}</button><button id="exSelf" class="ghost" ${EX.run||EX.self?'hidden':''} title="Ohne Zeitdruck, aber ohne Lösungen und ohne Bot bis zur Abgabe">🙈 Selbsttest ohne Zeit</button></div></div>
+ <div class="exBar" id="exBar"><div class="exClock" id="exClock">${mmss(EX.left)}</div><div class="exInfo"><b id="exPts">0 / ${max} Punkte</b><span id="exGrade">–</span></div><div class="row"><button class="main" id="exStart">${EX.run?'Läuft …':'Als echte SA starten (50 min)'}</button><button id="exStop" ${EX.graded&&!EX.run&&!EX.self?'hidden':''}>${EX.run?'Abgeben':EX.self?'Abgeben &amp; auswerten':'Auswerten'}</button><button id="exSelf" class="ghost" ${EX.run||EX.self?'hidden':''} title="Ohne Zeitdruck, aber ohne Lösungen und ohne Bot bis zur Abgabe">🙈 Selbsttest ohne Zeit</button><button id="exPrint" class="ghost" title="Angabe ohne Lösungen ausdrucken oder als PDF speichern">🖨️ Drucken / PDF</button></div></div>
  <div id="exReview"></div>
  <p id="exState" class="exState">Übungsmodus: Du kannst jede Teilaufgabe prüfen und den Lösungsweg aufdecken. „Auswerten“ zeigt deine Punkte. Mit „Als echte SA starten“ läuft die Zeit, und alle Hilfen bleiben bis zur Abgabe versteckt.</p>
  <div class="sheet"><div class="saHead"><div class="saT"><b>Schularbeit · Angewandte Mathematik</b><span>4. Jahrgang · ${esc(ex.t)}</span></div>
@@ -284,7 +287,7 @@ function viewProbe(){const ex=EXAMS.find(e=>e.id===EX.g)||EXAMS[0];EX.g=ex.id;co
  box.addEventListener('change',e=>{if(e.target.matches('select[data-pt]')){e.target.closest('.ptsel').classList.remove('self');exSum()}});
  box.addEventListener('click',taskClick);box.addEventListener('input',exSave);box.addEventListener('change',exSave);box.addEventListener('click',()=>setTimeout(exSave,0));
  $$('#exGrp button',view).forEach(b=>b.addEventListener('click',()=>{if(b.dataset.g===EX.g)return;if(EX.run&&!confirm('Die laufende Probe-SA abbrechen und die Gruppe wechseln?'))return;if(EX.self&&!confirm('Den Selbsttest abbrechen und die Gruppe wechseln?'))return;EX.run=false;EX.lock=false;EX.self=false;EX.graded=false;EX.ans={};clearInterval(EX.iv);EX.left=3000;EX.g=b.dataset.g;store.set('exG',EX.g);exPersist();viewProbe();enterAnim(view)}));
- $('#exSelf').addEventListener('click',()=>{if(EX.run||EX.self)return;if(EX.graded&&!confirm('Neuen Selbsttest starten? Deine bisherigen Eingaben werden gelöscht.'))return;EX.lock=true;EX.self=true;EX.run=false;EX.ans={};EX.pend=null;EX.graded=false;clearInterval(EX.iv);EX.left=3000;exPersist();closeBot();viewProbe();enterAnim(view);window.scrollTo({top:0,behavior:'instant'})});
+ $('#exPrint').addEventListener('click',()=>{document.body.classList.add('printSA');const done=()=>document.body.classList.remove('printSA');window.addEventListener('afterprint',done,{once:true});typeset(document.getElementById('exam')).then(()=>setTimeout(()=>{window.print();setTimeout(done,1000)},150))});$('#exSelf').addEventListener('click',()=>{if(EX.run||EX.self)return;if(EX.graded&&!confirm('Neuen Selbsttest starten? Deine bisherigen Eingaben werden gelöscht.'))return;EX.lock=true;EX.self=true;EX.run=false;EX.ans={};EX.pend=null;EX.graded=false;clearInterval(EX.iv);EX.left=3000;exPersist();closeBot();viewProbe();enterAnim(view);window.scrollTo({top:0,behavior:'instant'})});
  $('#exStart').addEventListener('click',()=>{if(EX.run)return;if(EX.self&&!confirm('Selbsttest abbrechen und die SA mit Zeit starten?'))return;EX.self=false;EX.lock=true;EX.run=true;EX.left=3000;EX.end=Date.now()+3000*1000;EX.ans={};EX.pend=null;EX.graded=false;exPersist();closeBot();viewProbe();enterAnim(view);clearInterval(EX.iv);EX.iv=setInterval(exTick,1000);window.scrollTo({top:0,behavior:'instant'})});
  $('#exStop').addEventListener('click',()=>{if(confirm(EX.run?'Jetzt abgeben und auswerten?':'Deine Eingaben jetzt auswerten?'))exSubmit(false)});
  ['saName','saKl'].forEach(id=>{const i=document.getElementById(id);if(i)i.addEventListener('input',()=>store.set(id,i.value))});
@@ -1717,7 +1720,7 @@ function showMsgs(){const m=$('#msgs');m.innerHTML=(hist2.length?'':`<div class=
 function quick(){const list=QUICK[ctx&&ctx.kind]||QUICK.allg;$('#quick').innerHTML=list.map(x=>{const [l,q]=x.includes('|')?x.split('|'):[x,x];return `<button type="button" data-q="${esc(q)}">${esc(l)}</button>`}).join('');
  $$('#quick button').forEach(b=>b.onclick=()=>{if(/^Prüf meinen/.test(b.dataset.q)){$('#botTxt').value='Mein Ergebnis: ';$('#botTxt').focus();return}send(b.dataset.q)})}
 let botFull=store.get('botFull',false);function botView(){const b=$('#bot');b.classList.toggle('full',botFull);document.body.classList.toggle('botSplit',b.classList.contains('open')&&!botFull);$('#scrim').classList.toggle('on',b.classList.contains('open')&&(botFull||!matchMedia('(min-width:900px)').matches));const m=$('#botMode');if(m){m.textContent=botFull?'◧ Seitenleiste':'⤢ Vollbild';m.setAttribute('aria-pressed',String(botFull))}}
-function openBot(){$('#bot').classList.add('open');botView();quick();showMsgs();quick();if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>$('#botTxt').focus(),200)}
+function openBot(){loadBW();loadMJ();$('#bot').classList.add('open');botView();quick();showMsgs();quick();if(!matchMedia('(pointer:coarse)').matches)setTimeout(()=>$('#botTxt').focus(),200)}
 function closeBot(){$('#bot').classList.remove('open');$('#scrim').classList.remove('on');document.body.classList.remove('botSplit')}
 function addBot(h){const first=!hist2.length,x={role:'bot',h};hist2.push(x);store.set('chat2',hist2.slice(-24));const m=$('#msgs');if(first)m.innerHTML='';m.insertAdjacentHTML('beforeend',msgHTML(x));const el=m.lastElementChild;mountFigs(el);typeset(el);pop(el);requestAnimationFrame(()=>{m.scrollTop=Math.max(0,el.offsetTop-m.offsetTop-8)})}
 function send(text){text=String(text||'').trim();if(!text||busy)return;const m=$('#msgs');if(!hist2.length)m.innerHTML='';hist2.push({role:'user',t:text});$('#botTxt').value='';m.insertAdjacentHTML('beforeend',msgHTML({role:'user',t:text}));pop(m.lastElementChild);
@@ -1748,3 +1751,19 @@ route();
 (function(){const nv=document.getElementById('tabs');if(!nv)return;
  const upd=()=>{const m=nv.scrollWidth-nv.clientWidth;nv.classList.toggle('fadeL',m>2&&nv.scrollLeft>4);nv.classList.toggle('fadeR',m>2&&nv.scrollLeft<m-4)};
  nv.addEventListener('scroll',upd,{passive:true});window.addEventListener('resize',upd);upd();setTimeout(upd,500)})();
+// Nachladen im Leerlauf bzw. sobald jemand Richtung Menü/Bot tippt
+window.addEventListener('load',()=>{setTimeout(loadBW,3000)});
+document.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#tabs,#botBtn,.botBtn,[data-ask],[data-askq],#formBtn'))loadMJ()},{passive:true,capture:true});
+
+// Fortschritt sichern / laden (Datei mit allen eigenen Einträgen aus dem Browser-Speicher)
+(function(){const P='sa-diff-',sv=document.getElementById('bkSave'),ld=document.getElementById('bkLoad'),fi=document.getElementById('bkFile'),msg=document.getElementById('bkMsg');if(!sv||!ld||!fi)return;
+ const say=t=>{msg.textContent=t;setTimeout(()=>{if(msg.textContent===t)msg.textContent=''},5000)};
+ sv.addEventListener('click',()=>{const d={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k&&k.startsWith(P))d[k]=localStorage.getItem(k)}
+  const n=Object.keys(d).length;if(!n){say('Noch nichts zum Sichern.');return}
+  const blob=new Blob([JSON.stringify({app:'mathe-sa-diff',v:1,datum:new Date().toISOString(),daten:d},null,1)],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='mathe-sa-fortschritt-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500);say('Gesichert ✓')});
+ ld.addEventListener('click',()=>fi.click());
+ fi.addEventListener('change',()=>{const f=fi.files&&fi.files[0];fi.value='';if(!f)return;const r=new FileReader();
+  r.onload=()=>{try{const o=JSON.parse(r.result);if(!o||o.app!=='mathe-sa-diff'||typeof o.daten!=='object')throw 0;let n=0;
+   for(const [k,v] of Object.entries(o.daten))if(k.startsWith(P)&&typeof v==='string'){localStorage.setItem(k,v);n++}
+   say('Geladen ✓ ('+n+' Einträge). Seite lädt neu …');setTimeout(()=>location.reload(),900)}catch(e){say('Das ist keine Fortschritts-Datei von dieser Seite.')}};r.readAsText(f)})})();

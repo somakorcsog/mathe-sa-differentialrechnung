@@ -549,6 +549,20 @@ body.selftest #view .stepsBox,body.selftest #view [data-act=next],body.selftest 
 .ggTask>summary{cursor:pointer;font-weight:600;font-size:14.5px}
 .ggTL{margin:8px 0 4px;padding-left:22px;display:grid;gap:6px;font-size:14.5px}
 .ggTN{font-size:13px;color:var(--soft);margin:6px 0}
+
+/* Probe-SA drucken / als PDF: nur die Angabe, mit Platz zum Rechnen */
+@media print{
+ body.printSA{background:#fff;font-size:12pt}
+ body.printSA header,body.printSA nav,body.printSA #bot,body.printSA .botFab,body.printSA [aria-label="Mathe-Bot öffnen"],body.printSA #exBar,body.printSA #exState,body.printSA #exReview,body.printSA #exGrp,body.printSA main h2,body.printSA main .lead,body.printSA main > section > .wrap > p{display:none!important}
+ body.printSA .sheet .askBtn,body.printSA .sheet .chk,body.printSA .sheet .fb,body.printSA .sheet .row:not(:has(.tog)),body.printSA .sheet .row button:not(.tog),body.printSA .sheet .stepsBox,body.printSA .sheet .ptsel{display:none!important}
+ body.printSA .sheet{box-shadow:none!important;border:0!important;padding:0!important;margin:0!important}
+ body.printSA .sheet .task{break-inside:auto;border:0!important;box-shadow:none!important}
+ body.printSA .sheet .part{min-height:4.2cm;break-inside:avoid;border-bottom:1px dashed #999;padding-bottom:8px}
+ body.printSA .sheet .tog{border:1px solid #333!important;background:#fff!important;color:#000!important}
+ body.printSA .sheet .fig,body.printSA .sheet table,body.printSA .sheet svg{break-inside:avoid}
+ body.printSA *{animation:none!important;transition:none!important}
+}
+footer .linkBtn{background:none;border:0;padding:0;font:inherit;color:inherit;text-decoration:underline;cursor:pointer;min-height:0}footer #bkMsg{margin-left:8px;font-weight:600}
 </style>
 <script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;const t=c.closest('table');const h=t.tHead?t.tHead.rows[0]:t.rows[0];c.dataset.l=h&&h.cells[i]?h.cells[i].textContent:''}}).observe(document,{childList:true,subtree:true})</script>
 <script>window.MathJax={tex:{inlineMath:[['\\(','\\)']],displayMath:[['\\[','\\]']]},svg:{fontCache:'local'},options:{enableMenu:false},startup:{typeset:false,ready(){MathJax.startup.defaultReady();document.dispatchEvent(new Event('mj-ready'))}}};</script>
@@ -559,7 +573,7 @@ body.selftest #view .stepsBox,body.selftest #view [data-act=next],body.selftest 
  <nav class="tabs" id="tabs"><a href="#start">Start</a><a href="#theorie">Theorie</a><a href="#aufgaben">Buchaufgaben</a><a href="#probe">Probe-SA</a><a href="#karten">Lernkarten</a><a href="#training">Training</a><a href="#werkzeuge">Taschenrechner &amp; Plotter</a></nav>
 </div></header>
 <main id="view"><div class="wrap band"><p>Lade die Lernseite …</p></div></main>
-<footer><div class="wrap">Schularbeit Angewandte Mathematik am 10. 12. 2026 · Stoff: Änderungsmaße und Differentialrechnung. Graphen bei Buchaufgaben sind nachgezeichnet, Ablesewerte können vom Buch leicht abweichen. Dein Fortschritt wird nur in diesem Browser gespeichert.</div></footer>
+<footer><div class="wrap">Schularbeit Angewandte Mathematik am 10. 12. 2026 · Stoff: Änderungsmaße und Differentialrechnung. Graphen bei Buchaufgaben sind nachgezeichnet, Ablesewerte können vom Buch leicht abweichen. Dein Fortschritt wird nur in diesem Browser gespeichert: <button type="button" class="linkBtn" id="bkSave">sichern</button> · <button type="button" class="linkBtn" id="bkLoad">laden</button><input type="file" id="bkFile" accept=".json,application/json" hidden><span id="bkMsg" role="status"></span></div></footer>
 <button class="fab" id="fab" aria-label="Mathe-Bot öffnen"><svg class="spark" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.8l1.7 6.4 5.5-3.7-3.7 5.5 6.4 1.7-6.4 1.7 3.7 5.5-5.5-3.7L12 22.2l-1.7-6.4-5.5 3.7 3.7-5.5L2.1 12.3l6.4-1.7-3.7-5.5 5.5 3.7z"/></svg><span>Mathe-Bot</span></button>
 <div class="scrim" id="scrim"></div>
 <dialog id="formDlg" class="formDlg" aria-labelledby="formT"><div class="formHead"><h3 id="formT">∑ Formelsammlung · Differentialrechnung</h3><button type="button" class="ghost" id="formX" aria-label="Schließen">✕</button></div><div id="formBody"></div></dialog>
@@ -576,8 +590,6 @@ body.selftest #view .stepsBox,body.selftest #view [data-act=next],body.selftest 
 <script src="tasks.js"></script>
 <script src="exams.js"></script>
 <script src="cards.js"></script>
-<script src="bot-wissen.js"></script>
 <script src="app.js"></script>
-<script async src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" integrity="sha384-KKWa9jJ1MZvssLeOoXG6FiOAZfAgmzsIIfw8BXwI9+kYm0lPCbC6yTQPBC00F1/L" crossorigin="anonymous"></script>
 </body>
 </html>
